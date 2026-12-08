@@ -1,3 +1,10 @@
+## [5.1.9](https://github.com/szimek/signature_pad/compare/v5.1.8...v5.1.9) (2026-12-08)
+
+
+### Bug Fixes
+
+* draw the last segment of each stroke ([#928](https://github.com/szimek/signature_pad/issues/928)) ([c217be8](https://github.com/szimek/signature_pad/commit/c217be89cf4247dd2baf83adbda82c4e2bac64dd))
+
 ## [5.1.8](https://github.com/szimek/signature_pad/compare/v5.1.7...v5.1.8) (2026-11-27)
 
 
