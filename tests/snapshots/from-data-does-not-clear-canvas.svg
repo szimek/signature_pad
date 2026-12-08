@@ -31,6 +31,8 @@
 </path>
 <path d="M 221.000,73.000 C 224.115,70.107 224.334,70.407 227.000,67.000" stroke-width="3.535" stroke="black" fill="none" stroke-linecap="round">
 </path>
+<path d="M 227.000,67.000 C 230.500,63.000 230.615,63.107 234.000,59.000" stroke-width="4.029" stroke="black" fill="none" stroke-linecap="round">
+</path>
 <path d="M 26.000,27.000 C 26.000,32.000 26.000,32.000 26.000,37.000" stroke-width="5.490" stroke="black" fill="none" stroke-linecap="round">
 </path>
 <path d="M 26.000,37.000 C 26.000,39.500 26.000,39.500 26.000,42.000" stroke-width="5.365" stroke="black" fill="none" stroke-linecap="round">
@@ -76,5 +78,7 @@
 <path d="M 47.000,30.000 C 44.500,30.000 44.500,30.000 42.000,30.000" stroke-width="5.302" stroke="black" fill="none" stroke-linecap="round">
 </path>
 <path d="M 42.000,30.000 C 38.500,30.000 38.500,30.000 35.000,30.000" stroke-width="5.273" stroke="black" fill="none" stroke-linecap="round">
+</path>
+<path d="M 35.000,30.000 C 32.500,30.000 32.500,30.000 30.000,30.000" stroke-width="5.446" stroke="black" fill="none" stroke-linecap="round">
 </path>
 </svg>
