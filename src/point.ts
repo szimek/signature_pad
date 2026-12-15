@@ -4,6 +4,11 @@ export interface BasicPoint {
   y: number;
   pressure: number;
   time: number;
+  // Only recorded with the `recordPointerDetails` option, from pointer events
+  pointerType?: string;
+  tiltX?: number;
+  tiltY?: number;
+  twist?: number;
 }
 
 export class Point implements BasicPoint {

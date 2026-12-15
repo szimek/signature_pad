@@ -60,6 +60,8 @@ export interface Options extends Partial<PointGroupOptions> {
   backgroundColor?: string;
   throttle?: number;
   canvasContextOptions?: CanvasRenderingContext2DSettings;
+  coalescedEvents?: boolean;
+  recordPointerDetails?: boolean;
 }
 
 export interface PointGroup extends PointGroupOptions {
@@ -78,6 +80,8 @@ export default class SignaturePad extends SignatureEventTarget {
   public backgroundColor: string;
   public throttle: number;
   public canvasContextOptions: CanvasRenderingContext2DSettings;
+  public coalescedEvents: boolean;
+  public recordPointerDetails: boolean;
 
   // Private stuff
   /* tslint:disable: variable-name */
@@ -111,6 +115,8 @@ export default class SignaturePad extends SignatureEventTarget {
     this.backgroundColor = options.backgroundColor || 'rgba(0,0,0,0)';
     this.compositeOperation = options.compositeOperation || 'source-over';
     this.canvasContextOptions = options.canvasContextOptions ?? {};
+    this.coalescedEvents = options.coalescedEvents ?? false;
+    this.recordPointerDetails = options.recordPointerDetails ?? false;
 
     this._strokeMoveUpdate = this.throttle
       ? throttle(SignaturePad.prototype._strokeUpdate, this.throttle)
@@ -512,6 +518,18 @@ export default class SignaturePad extends SignatureEventTarget {
     }
 
     event.preventDefault();
+
+    if (this.coalescedEvents) {
+      // Browsers fire pointermove at most once per frame and keep the samples
+      // in between as coalesced events. Those are already paced by the frame
+      // rate, so they are not throttled again.
+      const samples = event.getCoalescedEvents?.() ?? [];
+      for (const sample of samples.length > 0 ? samples : [event]) {
+        this._strokeUpdate(this._pointerEventToSignatureEvent(sample));
+      }
+      return;
+    }
+
     this._strokeMoveUpdate(this._pointerEventToSignatureEvent(event));
   }
 
@@ -612,7 +630,12 @@ export default class SignaturePad extends SignatureEventTarget {
       new CustomEvent('beforeUpdateStroke', { detail: event }),
     );
 
-    const point = this._createPoint(event.x, event.y, event.pressure);
+    const point = this._createPoint(
+      event.x,
+      event.y,
+      event.pressure,
+      this._getEventTime(event.event),
+    );
     const lastPointGroup = this._data[this._data.length - 1];
     const lastPoints = lastPointGroup.points;
     const lastPoint =
@@ -637,6 +660,7 @@ export default class SignaturePad extends SignatureEventTarget {
         x: point.x,
         y: point.y,
         pressure: point.pressure,
+        ...(this.recordPointerDetails && this._getPointerDetails(event.event)),
       });
     }
 
@@ -701,15 +725,38 @@ export default class SignaturePad extends SignatureEventTarget {
     this._ctx.globalCompositeOperation = options.compositeOperation;
   }
 
-  private _createPoint(x: number, y: number, pressure: number): Point {
+  private _createPoint(
+    x: number,
+    y: number,
+    pressure: number,
+    time: number,
+  ): Point {
     const rect = this.canvas.getBoundingClientRect();
 
-    return new Point(
-      x - rect.left,
-      y - rect.top,
-      pressure,
-      new Date().getTime(),
-    );
+    return new Point(x - rect.left, y - rect.top, pressure, time);
+  }
+
+  // Coalesced samples of one pointermove are handled at the same moment, so
+  // with them each point takes the time the browser gave to its own sample.
+  private _getEventTime(event: Event): number {
+    return this.coalescedEvents
+      ? performance.timeOrigin + event.timeStamp
+      : new Date().getTime();
+  }
+
+  private _getPointerDetails(
+    event: MouseEvent | TouchEvent | PointerEvent,
+  ): Partial<BasicPoint> {
+    if (!('pointerType' in event)) {
+      return {};
+    }
+
+    return {
+      pointerType: event.pointerType,
+      tiltX: event.tiltX,
+      tiltY: event.tiltY,
+      twist: event.twist,
+    };
   }
 
   // Add point to _lastPoints array and generate a new curve if there are enough points (i.e. 3)
