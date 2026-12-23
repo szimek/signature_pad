@@ -1469,3 +1469,195 @@ describe('Signature events.', () => {
     signpad.removeEventListener('endStroke', endStroke);
   });
 });
+
+describe('coalescedEvents', () => {
+  function pointerEvent(
+    type: string,
+    clientX: number,
+    timeStamp: number,
+    init: PointerEventInit = {},
+  ): PointerEvent {
+    const event = new PointerEvent(type, {
+      pointerId: 1,
+      clientX,
+      clientY: 50,
+      pressure: 0.5,
+      buttons: type === 'pointerup' ? 0 : 1,
+      ...init,
+    });
+    Object.defineProperty(event, 'timeStamp', { value: timeStamp });
+    return event;
+  }
+
+  function moveWithSamples(samples: PointerEvent[]): PointerEvent {
+    const last = samples[samples.length - 1];
+    const move = pointerEvent('pointermove', last.clientX, last.timeStamp);
+    // jsdom copies the samples given in the init and drops their timeStamp.
+    Object.defineProperty(move, 'getCoalescedEvents', { value: () => samples });
+    return move;
+  }
+
+  it('is off by default', () => {
+    const pad = new SignaturePad(canvas);
+    assert.strictEqual(pad.coalescedEvents, false);
+    assert.strictEqual(pad.recordPointerDetails, false);
+  });
+
+  it('adds a point for each coalesced sample', () => {
+    const pad = new SignaturePad(canvas, {
+      coalescedEvents: true,
+      minDistance: 0,
+    });
+
+    canvas.dispatchEvent(pointerEvent('pointerdown', 20, 1000));
+    window.dispatchEvent(
+      moveWithSamples([
+        pointerEvent('pointermove', 30, 1004.25),
+        pointerEvent('pointermove', 40, 1008.5),
+        pointerEvent('pointermove', 50, 1012.75),
+      ]),
+    );
+    window.dispatchEvent(pointerEvent('pointerup', 55, 1016));
+
+    const points = pad.toData()[0].points;
+    assert.deepStrictEqual(
+      points.map((point) => point.x),
+      [20, 30, 40, 50, 55],
+    );
+    // Each sample keeps its own time, not the time the move was handled.
+    assert.deepStrictEqual(
+      points.map((point) => point.time - performance.timeOrigin),
+      [1000, 1004.25, 1008.5, 1012.75, 1016],
+    );
+  });
+
+  it('does not throttle the coalesced samples', () => {
+    const pad = new SignaturePad(canvas, {
+      coalescedEvents: true,
+      throttle: 1000,
+      minDistance: 0,
+    });
+
+    canvas.dispatchEvent(pointerEvent('pointerdown', 20, 1000));
+    window.dispatchEvent(
+      moveWithSamples([
+        pointerEvent('pointermove', 30, 1004),
+        pointerEvent('pointermove', 40, 1008),
+      ]),
+    );
+    window.dispatchEvent(
+      moveWithSamples([
+        pointerEvent('pointermove', 50, 1012),
+        pointerEvent('pointermove', 60, 1016),
+      ]),
+    );
+
+    assert.deepStrictEqual(
+      pad.toData()[0].points.map((point) => point.x),
+      [20, 30, 40, 50, 60],
+    );
+  });
+
+  it('uses the event itself when there are no coalesced samples', () => {
+    const pad = new SignaturePad(canvas, {
+      coalescedEvents: true,
+      minDistance: 0,
+    });
+
+    canvas.dispatchEvent(pointerEvent('pointerdown', 20, 1000));
+    // Events created by a script have no coalesced samples unless they are
+    // given some, and older browsers have no getCoalescedEvents() at all.
+    window.dispatchEvent(pointerEvent('pointermove', 30, 1004));
+
+    assert.deepStrictEqual(
+      pad.toData()[0].points.map((point) => point.x),
+      [20, 30],
+    );
+  });
+
+  it('ignores the coalesced samples when it is off', () => {
+    const pad = new SignaturePad(canvas, { throttle: 0, minDistance: 0 });
+
+    canvas.dispatchEvent(pointerEvent('pointerdown', 20, 1000));
+    window.dispatchEvent(
+      moveWithSamples([
+        pointerEvent('pointermove', 30, 1004),
+        pointerEvent('pointermove', 40, 1008),
+      ]),
+    );
+
+    assert.deepStrictEqual(
+      pad.toData()[0].points.map((point) => point.x),
+      [20, 40],
+    );
+  });
+});
+
+describe('recordPointerDetails', () => {
+  function drawPenStroke(pad: SignaturePad) {
+    const init = {
+      pointerId: 1,
+      pointerType: 'pen',
+      clientY: 50,
+      pressure: 0.5,
+      tiltX: 30,
+      tiltY: -15,
+      twist: 90,
+    };
+    canvas.dispatchEvent(
+      new PointerEvent('pointerdown', { ...init, clientX: 20, buttons: 1 }),
+    );
+    window.dispatchEvent(
+      new PointerEvent('pointermove', { ...init, clientX: 60, buttons: 1 }),
+    );
+    window.dispatchEvent(
+      new PointerEvent('pointerup', { ...init, clientX: 60 }),
+    );
+    return pad.toData()[0].points;
+  }
+
+  it('records the pointer type, tilt and twist of each point', () => {
+    const pad = new SignaturePad(canvas, {
+      throttle: 0,
+      recordPointerDetails: true,
+    });
+    const points = drawPenStroke(pad);
+
+    assert.strictEqual(points.length, 2);
+    for (const point of points) {
+      assert.strictEqual(point.pointerType, 'pen');
+      assert.strictEqual(point.tiltX, 30);
+      assert.strictEqual(point.tiltY, -15);
+      assert.strictEqual(point.twist, 90);
+      assert.strictEqual(point.pressure, 0.5);
+    }
+  });
+
+  it('keeps the points unchanged when it is off', () => {
+    const pad = new SignaturePad(canvas, { throttle: 0 });
+    const points = drawPenStroke(pad);
+
+    for (const point of points) {
+      assert.deepStrictEqual(Object.keys(point).sort(), [
+        'pressure',
+        'time',
+        'x',
+        'y',
+      ]);
+    }
+  });
+
+  it('keeps the details through fromData() and toData()', () => {
+    const pad = new SignaturePad(canvas, {
+      throttle: 0,
+      recordPointerDetails: true,
+    });
+    drawPenStroke(pad);
+    const data = structuredClone(pad.toData());
+
+    const copy = new SignaturePad(document.createElement('canvas'));
+    copy.fromData(data);
+
+    assert.deepStrictEqual(copy.toData(), data);
+  });
+});
