@@ -961,6 +961,10 @@ export default class SignaturePad extends SignatureEventTarget {
       svg.appendChild(image);
     }
 
+    // The conversion runs the points through the same curve state as a stroke
+    // that is being drawn. Keep that state, so the stroke can go on after it.
+    const { _lastPoints, _lastVelocity, _lastWidth } = this;
+
     this._fromData(
       pointGroups,
 
@@ -1021,6 +1025,10 @@ export default class SignaturePad extends SignatureEventTarget {
         svg.appendChild(line);
       },
     );
+
+    this._lastPoints = _lastPoints;
+    this._lastVelocity = _lastVelocity;
+    this._lastWidth = _lastWidth;
 
     return svg.outerHTML;
   }

@@ -603,6 +603,48 @@ describe('user interactions', () => {
     assert.strictEqual(pad.toData()[0].points.length, 4);
   });
 
+  it('draws the same stroke when toSVG() is called while drawing', (t) => {
+    t.mock.timers.enable({ apis: ['Date'] });
+
+    const drawStroke = (onUpdate: (pad: SignaturePad) => void) => {
+      const canvas = document.createElement('canvas');
+      const pad = new SignaturePad(canvas, { throttle: 0 });
+      const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+      const arcs: number[][] = [];
+      ctx.arc = (x: number, y: number, radius: number) => {
+        arcs.push([x, y, radius]);
+      };
+      pad.addEventListener('afterUpdateStroke', () => onUpdate(pad));
+
+      [20, 60, 80, 140, 150].forEach((clientX, i) => {
+        t.mock.timers.setTime(i * 20);
+        (i === 0 ? canvas : window).dispatchEvent(
+          new PointerEvent(i === 0 ? 'pointerdown' : 'pointermove', {
+            pointerId: 1,
+            clientX,
+            clientY: 50,
+            buttons: 1,
+          }),
+        );
+      });
+      window.dispatchEvent(
+        new PointerEvent('pointerup', {
+          pointerId: 1,
+          clientX: 180,
+          clientY: 50,
+        }),
+      );
+
+      return arcs;
+    };
+
+    const expected = drawStroke(() => {});
+    const actual = drawStroke((pad) => pad.toSVG());
+
+    assert.ok(expected.length > 100);
+    assert.deepStrictEqual(actual, expected);
+  });
+
   it('allows user to paint on the pad', (t) => {
     const pad = new SignaturePad(canvas);
     canvas.dispatchEvent(
