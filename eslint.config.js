@@ -19,6 +19,8 @@ export default [
       'node_modules',
       '.vscode',
       'rollup.config.js',
+      'playwright-report',
+      'test-results',
     ]
   },
 ];
