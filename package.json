@@ -32,6 +32,8 @@
     "test": "node --import ./tests/setup.ts --test",
     "test:cover": "node --import ./tests/setup.ts --experimental-test-coverage --test",
     "test:update": "node --import ./tests/setup.ts --test --test-update-snapshots",
+    "test:playwright": "node esbuild.config.js && playwright test",
+    "test:playwright:update": "node esbuild.config.js && playwright test --update-snapshots",
     "update-docs": "yarn run cpy 'dist/signature_pad.umd.min.*' docs/js"
   },
   "repository": {
@@ -45,6 +47,7 @@
   ],
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@playwright/test": "^1.66.1",
     "@semantic-release/changelog": "7.0.0",
     "@semantic-release/commit-analyzer": "^13.0.1",
     "@semantic-release/git": "11.0.1",

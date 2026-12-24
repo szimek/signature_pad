@@ -58,13 +58,36 @@ jobs:
       - name: Lint ✨
         run: yarn run lint
 
+  Playwright:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v2
+      - name: Install Node
+        uses: actions/setup-node@v2
+        with:
+          node-version: 'lts/*'
+          check-latest: true
+      - name: Install Dependencies
+        run: yarn
+      - name: Install Chromium
+        run: yarn playwright install --with-deps chromium
+      - name: Run Playwright Tests 🎭
+        run: yarn run test:playwright
+      - name: Upload Playwright Report
+        if: ${{ !cancelled() && failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+
   Release:
     permissions:
       contents: write # to be able to publish a GitHub release
       issues: write # to be able to comment on released issues
       pull-requests: write # to be able to comment on released pull requests
       id-token: write # to enable use of OIDC for trusted publishing and npm provenance
-    needs: [Test, Build, Lint]
+    needs: [Test, Playwright, Build, Lint]
     if: |
       (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/beta') &&
       github.event.repository.fork == false
