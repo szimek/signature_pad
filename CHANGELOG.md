@@ -1,3 +1,11 @@
+## [5.1.10](https://github.com/szimek/signature_pad/compare/v5.1.9...v5.1.10) (2026-12-24)
+
+
+### Bug Fixes
+
+* keep the current stroke when toSVG() is called while drawing ([#937](https://github.com/szimek/signature_pad/issues/937)) ([14f68d4](https://github.com/szimek/signature_pad/commit/14f68d4a3592a57dde955f41374456d3761354e8))
+* paint the background with source-over in clear() after an erase stroke ([#931](https://github.com/szimek/signature_pad/issues/931)) ([5b5c3b1](https://github.com/szimek/signature_pad/commit/5b5c3b1ffb6c701fb5bc220e8cbda8be454ba733))
+
 ## [5.1.9](https://github.com/szimek/signature_pad/compare/v5.1.8...v5.1.9) (2026-12-08)
 
 
