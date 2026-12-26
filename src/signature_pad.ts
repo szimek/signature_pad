@@ -212,7 +212,13 @@ export default class SignaturePad extends SignatureEventTarget {
       this._reset(this._getPointGroupOptions());
 
       image.onload = (): void => {
+        // The context holds the composite operation of the current pen. With
+        // 'destination-out' (eraser) the image would remove pixels instead of
+        // being painted.
+        const { globalCompositeOperation } = this._ctx;
+        this._ctx.globalCompositeOperation = 'source-over';
         this._ctx.drawImage(image, xOffset, yOffset, width, height);
+        this._ctx.globalCompositeOperation = globalCompositeOperation;
         resolve();
       };
       image.onerror = (error): void => {
