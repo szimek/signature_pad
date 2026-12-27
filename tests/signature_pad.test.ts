@@ -1439,6 +1439,77 @@ describe(`touch events.`, () => {
   });
 });
 
+describe('several touches.', () => {
+  let signpad: SignaturePad;
+  let endStroke: ReturnType<typeof mock.fn>;
+
+  function dispatchTouch(
+    target: EventTarget,
+    type: string,
+    [identifier, clientX, clientY]: [number, number, number],
+    targetTouches: number,
+  ) {
+    target.dispatchEvent(
+      new TouchEvent(type, {
+        cancelable: true,
+        targetTouches: Array(targetTouches).fill({}) as Touch[],
+        changedTouches: [{ identifier, clientX, clientY, force: 1 } as Touch],
+      }),
+    );
+  }
+
+  function getPoints() {
+    return signpad
+      .toData()
+      .map(({ points }) => points.map(({ x, y }) => [x, y]));
+  }
+
+  beforeEach(() => {
+    signpad = new SignaturePad(canvas, { throttle: 0 });
+    signpad.off();
+    signpad['_handleTouchEvents']();
+    endStroke = mock.fn();
+    signpad.addEventListener('endStroke', endStroke);
+  });
+
+  ['touchend', 'touchcancel'].forEach((type) => {
+    it(`ignores a touch outside of the canvas until its ${type}`, () => {
+      dispatchTouch(canvas, 'touchstart', [1, 50, 30], 1);
+      // The events of the palm bubble from another element to the window
+      dispatchTouch(window, 'touchmove', [2, 240, 40], 1);
+      dispatchTouch(window, type, [2, 240, 50], 0);
+      assert.strictEqual(endStroke.mock.calls.length, 0);
+
+      dispatchTouch(window, 'touchmove', [1, 50, 45], 1);
+      dispatchTouch(window, 'touchend', [1, 50, 60], 0);
+      assert.strictEqual(endStroke.mock.calls.length, 1);
+      assert.deepStrictEqual(getPoints(), [
+        [
+          [50, 30],
+          [50, 45],
+          [50, 60],
+        ],
+      ]);
+    });
+  });
+
+  it('ends the stroke with its touch while another one stays on the canvas', () => {
+    dispatchTouch(canvas, 'touchstart', [1, 50, 30], 1);
+    dispatchTouch(canvas, 'touchstart', [2, 240, 40], 2);
+    dispatchTouch(window, 'touchend', [1, 50, 60], 1);
+    assert.strictEqual(endStroke.mock.calls.length, 1);
+
+    dispatchTouch(window, 'touchmove', [2, 240, 60], 1);
+    dispatchTouch(window, 'touchend', [2, 240, 80], 0);
+    assert.deepStrictEqual(getPoints(), [
+      [
+        [50, 30],
+        [50, 60],
+      ],
+    ]);
+  });
+});
+
 describe('Signature events.', () => {
   let signpad: SignaturePad;
   let eventDispatched: Event | undefined;

@@ -93,6 +93,7 @@ export default class SignaturePad extends SignatureEventTarget {
   private _lastWidth = 0;
   private _strokeMoveUpdate: (event: SignatureEvent) => void;
   private _strokePointerId: number | undefined;
+  private _strokeTouchId: number | undefined;
   private _clearCount = 0;
   /* tslint:enable: variable-name */
 
@@ -384,8 +385,18 @@ export default class SignaturePad extends SignatureEventTarget {
     };
   }
 
-  private _touchEventToSignatureEvent(event: TouchEvent): SignatureEvent {
-    const touch = event.changedTouches[0];
+  // Events of touches outside of the canvas (e.g. a resting palm) reach the
+  // window too. Find the touch that draws the current stroke.
+  private _getStrokeTouch(event: TouchEvent): Touch | undefined {
+    return Array.from(event.changedTouches).find(
+      (touch) => touch.identifier === this._strokeTouchId,
+    );
+  }
+
+  private _touchEventToSignatureEvent(
+    event: TouchEvent,
+    touch: Touch,
+  ): SignatureEvent {
     return {
       event: event,
       type: event.type,
@@ -431,11 +442,14 @@ export default class SignaturePad extends SignatureEventTarget {
       event.preventDefault();
     }
 
-    this._strokeBegin(this._touchEventToSignatureEvent(event));
+    const touch = event.changedTouches[0];
+    this._strokeTouchId = touch.identifier;
+    this._strokeBegin(this._touchEventToSignatureEvent(event, touch));
   }
 
   private _handleTouchMove(event: TouchEvent): void {
-    if (event.targetTouches.length !== 1) {
+    const touch = this._getStrokeTouch(event);
+    if (event.targetTouches.length !== 1 || !touch) {
       return;
     }
 
@@ -445,15 +459,16 @@ export default class SignaturePad extends SignatureEventTarget {
     }
 
     if (!this._drawingStroke) {
-      this._strokeEnd(this._touchEventToSignatureEvent(event), false);
+      this._strokeEnd(this._touchEventToSignatureEvent(event, touch), false);
       return;
     }
 
-    this._strokeMoveUpdate(this._touchEventToSignatureEvent(event));
+    this._strokeMoveUpdate(this._touchEventToSignatureEvent(event, touch));
   }
 
   private _handleTouchEnd(event: TouchEvent): void {
-    if (event.targetTouches.length !== 0) {
+    const touch = this._getStrokeTouch(event);
+    if (!touch) {
       return;
     }
 
@@ -461,7 +476,7 @@ export default class SignaturePad extends SignatureEventTarget {
       event.preventDefault();
     }
 
-    this._strokeEnd(this._touchEventToSignatureEvent(event));
+    this._strokeEnd(this._touchEventToSignatureEvent(event, touch));
   }
 
   private _handlePointerCancel(event: PointerEvent): void {
@@ -474,11 +489,16 @@ export default class SignaturePad extends SignatureEventTarget {
   }
 
   private _handleTouchCancel(event: TouchEvent): void {
+    const touch = this._getStrokeTouch(event);
+    if (!touch) {
+      return;
+    }
+
     if (event.cancelable) {
       event.preventDefault();
     }
 
-    this._strokeEnd(this._touchEventToSignatureEvent(event), false);
+    this._strokeEnd(this._touchEventToSignatureEvent(event, touch), false);
   }
 
   private _getPointerId(event: PointerEvent) {
