@@ -1,3 +1,11 @@
+## [5.1.11](https://github.com/szimek/signature_pad/compare/v5.1.10...v5.1.11) (2026-12-27)
+
+
+### Bug Fixes
+
+* do not draw an image that loads after clear() ([#940](https://github.com/szimek/signature_pad/issues/940)) ([bc4f7f9](https://github.com/szimek/signature_pad/commit/bc4f7f9d1e18caa6668d44d03c791f343064d621))
+* paint the image with source-over in fromDataURL() while erasing ([#939](https://github.com/szimek/signature_pad/issues/939)) ([21ce556](https://github.com/szimek/signature_pad/commit/21ce55650b9eb4de51d37e3a020cd9f18eb9bc77))
+
 ## [5.1.10](https://github.com/szimek/signature_pad/compare/v5.1.9...v5.1.10) (2026-12-24)
 
 
