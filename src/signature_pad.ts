@@ -967,7 +967,11 @@ export default class SignaturePad extends SignatureEventTarget {
       const xOffset = this._dataUrlOptions?.xOffset || 0;
       const yOffset = this._dataUrlOptions?.yOffset || 0;
 
-      const image = document.createElement('image');
+      // An HTML element would lowercase `preserveAspectRatio`, which SVG ignores.
+      const image = document.createElementNS(
+        'http://www.w3.org/2000/svg',
+        'image',
+      );
       image.setAttribute('x', xOffset.toString());
       image.setAttribute('y', yOffset.toString());
       image.setAttribute('width', width.toString());
