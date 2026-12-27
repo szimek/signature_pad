@@ -673,11 +673,15 @@ export default class SignaturePad extends SignatureEventTarget {
 
     const lastPointGroup = this._data[this._data.length - 1];
     if (lastPointGroup) {
+      const { points } = lastPointGroup;
       const pointGroupOptions = this._getPointGroupOptions(lastPointGroup);
       const curve = this._addLastPoint(pointGroupOptions);
 
       if (curve) {
         this._drawCurve(curve, pointGroupOptions);
+      } else if (points.length === 2) {
+        // Too short for a curve. Draw the same line as fromData() and toSVG().
+        this._drawLine(points[0], points[1], pointGroupOptions);
       }
     }
 
