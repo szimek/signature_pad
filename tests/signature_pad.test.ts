@@ -1302,6 +1302,84 @@ describe('user interactions', () => {
   });
 });
 
+describe('throttled moves.', () => {
+  const waitForTimer = () => new Promise((resolve) => setTimeout(resolve, 150));
+
+  function startStroke() {
+    canvas.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        pointerId: 1,
+        clientX: 10,
+        clientY: 10,
+        pressure: 1,
+        buttons: 1,
+      }),
+    );
+    window.dispatchEvent(
+      new PointerEvent('pointermove', {
+        pointerId: 1,
+        clientX: 30,
+        clientY: 10,
+        pressure: 1,
+        buttons: 1,
+      }),
+    );
+    window.dispatchEvent(
+      new PointerEvent('pointermove', {
+        pointerId: 1,
+        clientX: 50,
+        clientY: 10,
+        pressure: 1,
+        buttons: 1,
+      }),
+    );
+  }
+
+  it('does not add a waiting move to the next stroke', async () => {
+    const pad = new SignaturePad(canvas, { throttle: 100 });
+
+    // The second move waits for the timer
+    startStroke();
+    window.dispatchEvent(
+      new PointerEvent('pointerup', {
+        pointerId: 1,
+        clientX: 70,
+        clientY: 10,
+        pressure: 1,
+        buttons: 0,
+      }),
+    );
+    canvas.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        pointerId: 1,
+        clientX: 200,
+        clientY: 100,
+        pressure: 1,
+        buttons: 1,
+      }),
+    );
+    await waitForTimer();
+
+    assert.deepStrictEqual(
+      pad.toData().map(({ points }) => points.map(({ x }) => x)),
+      [[10, 30, 70], [200]],
+    );
+  });
+
+  it('does not add a waiting move after off()', async () => {
+    const pad = new SignaturePad(canvas, { throttle: 100 });
+
+    startStroke();
+    pad.off();
+    await waitForTimer();
+
+    assert.deepStrictEqual(
+      pad.toData()[0].points.map(({ x }) => x),
+      [10, 30],
+    );
+  });
+});
+
 describe(`touch events.`, () => {
   let signpad: SignaturePad;
 
