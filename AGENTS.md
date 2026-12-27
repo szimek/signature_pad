@@ -135,6 +135,6 @@ Package manager: Yarn 4 (`yarn@4.18.1`).
 
 - Use Conventional Commits (`fix:`, `feat:`, `chore:`, `test:`, `docs:`,
   `refactor:`; use `!` / `BREAKING CHANGE:` only when explicitly requested)
-  because `semantic-release` publishes from `master` and `beta`.
+  because `semantic-release` publishes from `master`.
 - Do not manually edit `package.json`'s `version` or `CHANGELOG.md` (managed
   by `semantic-release`).
