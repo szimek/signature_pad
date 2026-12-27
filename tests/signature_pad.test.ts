@@ -319,6 +319,24 @@ describe('#redraw with a background image', () => {
 
     assert.equal(images, 1);
   });
+
+  it('paints the image with source-over while the eraser is active', async () => {
+    useAsyncImage();
+    const pad = new SignaturePad(canvas);
+    const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+    const operations: string[] = [];
+    ctx.drawImage = () => {
+      operations.push(ctx.globalCompositeOperation);
+    };
+
+    await pad.fromDataURL('data:image/png;base64,iVBORw0KGgo=');
+    pad.compositeOperation = 'destination-out';
+    pad.redraw();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    assert.deepEqual(operations, ['source-over', 'source-over']);
+    assert.equal(ctx.globalCompositeOperation, 'destination-out');
+  });
 });
 
 describe('#clear', () => {
