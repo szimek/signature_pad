@@ -97,7 +97,7 @@ signaturePad.on();
 
 <dl>
 <dt>dotSize</dt>
-<dd>(float or function) Radius of a single dot. Also the width of the start of a mark.</dd>
+<dd>(number) Radius of a single dot. If omitted or set to a non-positive value, the radius is the average of <code>minWidth</code> and <code>maxWidth</code>.</dd>
 <dt>minWidth</dt>
 <dd>(float) Minimum width of a line. Defaults to <code>0.5</code>.</dd>
 <dt>maxWidth</dt>
