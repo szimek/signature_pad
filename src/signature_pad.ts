@@ -93,6 +93,7 @@ export default class SignaturePad extends SignatureEventTarget {
   private _lastWidth = 0;
   private _strokeMoveUpdate: (event: SignatureEvent) => void;
   private _strokePointerId: number | undefined;
+  private _clearCount = 0;
   /* tslint:enable: variable-name */
 
   constructor(canvas: HTMLCanvasElement, options: Options = {}) {
@@ -156,6 +157,7 @@ export default class SignaturePad extends SignatureEventTarget {
     this._isEmpty = true;
     this._dataUrl = undefined;
     this._dataUrlOptions = undefined;
+    this._clearCount += 1;
     // A stroke that is still in progress keeps its pointer id. Its pointerup
     // ends it. Forgetting the id here makes every later event be ignored while
     // `_drawingStroke` stays true, so the pad can never draw again.
@@ -209,16 +211,21 @@ export default class SignaturePad extends SignatureEventTarget {
       const xOffset = options.xOffset || 0;
       const yOffset = options.yOffset || 0;
 
+      const clearCount = this._clearCount;
+
       this._reset(this._getPointGroupOptions());
 
       image.onload = (): void => {
-        // The context holds the composite operation of the current pen. With
-        // 'destination-out' (eraser) the image would remove pixels instead of
-        // being painted.
-        const { globalCompositeOperation } = this._ctx;
-        this._ctx.globalCompositeOperation = 'source-over';
-        this._ctx.drawImage(image, xOffset, yOffset, width, height);
-        this._ctx.globalCompositeOperation = globalCompositeOperation;
+        // Skip it when the canvas was cleared while the image was loading.
+        if (this._clearCount === clearCount) {
+          // The context holds the composite operation of the current pen. With
+          // 'destination-out' (eraser) the image would remove pixels instead of
+          // being painted.
+          const { globalCompositeOperation } = this._ctx;
+          this._ctx.globalCompositeOperation = 'source-over';
+          this._ctx.drawImage(image, xOffset, yOffset, width, height);
+          this._ctx.globalCompositeOperation = globalCompositeOperation;
+        }
         resolve();
       };
       image.onerror = (error): void => {

@@ -287,6 +287,39 @@ describe('#redraw with a background image', () => {
     assert.equal(fills, 0);
   });
 
+  it('does not draw an image that finishes loading after clear()', async () => {
+    useAsyncImage();
+    const pad = new SignaturePad(canvas);
+    const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+    let images = 0;
+    ctx.drawImage = () => {
+      images += 1;
+    };
+
+    const loaded = pad.fromDataURL('data:image/png;base64,iVBORw0KGgo=');
+    pad.clear();
+    await loaded;
+
+    assert.equal(images, 0);
+    assert.equal(pad.isEmpty(), true);
+  });
+
+  it('draws the image once when redraw() is called while it is loading', async () => {
+    useAsyncImage();
+    const pad = new SignaturePad(canvas);
+    const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+    let images = 0;
+    ctx.drawImage = () => {
+      images += 1;
+    };
+
+    pad.fromDataURL('data:image/png;base64,iVBORw0KGgo=');
+    pad.redraw();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    assert.equal(images, 1);
+  });
+
   it('paints the image with source-over while the eraser is active', async () => {
     useAsyncImage();
     const pad = new SignaturePad(canvas);
