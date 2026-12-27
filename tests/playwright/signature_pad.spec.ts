@@ -214,13 +214,13 @@ test('toSVG stretches the background image like fromDataURL', async ({
   await initPad(page);
   await page.evaluate(async () => {
     // A square image on a 2:1 canvas
-    const square = document.createElement('canvas');
-    square.width = 10;
-    square.height = 10;
-    const ctx = square.getContext('2d') as CanvasRenderingContext2D;
+    const source = document.createElement('canvas');
+    source.width = 10;
+    source.height = 10;
+    const ctx = source.getContext('2d') as CanvasRenderingContext2D;
     ctx.fillStyle = 'rgb(255, 0, 0)';
     ctx.fillRect(0, 0, 10, 10);
-    await window.pad.fromDataURL(square.toDataURL());
+    await window.pad.fromDataURL(source.toDataURL());
   });
   expect(await getPixel(page, 20, 75)).toEqual([255, 0, 0, 255]);
 

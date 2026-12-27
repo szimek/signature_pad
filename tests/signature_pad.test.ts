@@ -589,6 +589,16 @@ describe('#toSVG', () => {
     assert.strictEqual(image?.getAttribute('preserveAspectRatio'), 'none');
   });
 
+  it('creates every SVG element in the SVG namespace', (t) => {
+    const pad = new SignaturePad(canvas, { backgroundColor: '#fcc' });
+    pad.fromData(face);
+    const createElement = t.mock.method(document, 'createElement');
+
+    pad.toSVG({ includeBackgroundColor: true });
+
+    assert.strictEqual(createElement.mock.callCount(), 0);
+  });
+
   it('returns SVG image with backgroundColor', (t) => {
     const pad = new SignaturePad(canvas, { backgroundColor: '#fcc' });
     pad.fromData(face);
