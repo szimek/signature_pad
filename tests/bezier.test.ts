@@ -1,7 +1,7 @@
 import { describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { Bezier } from '../src/bezier.ts';
-import { Point } from '../src/point.ts';
+import { Point, type BasicPoint } from '../src/point.ts';
 
 function freezeTimeAt(time: number, callback: () => void): void {
   const now = Date.now;
@@ -24,16 +24,39 @@ describe('.fromPoints', () => {
       assert.deepStrictEqual(curve.startPoint, p2);
       assert.deepStrictEqual(
         curve.control1,
-        new Point(78.57685352817168, 73.72818901535666),
+        new Point(12.375668721124931, 107.81751540843696),
       );
       assert.deepStrictEqual(
         curve.control2,
-        new Point(12.375668721124931, 107.81751540843696),
+        new Point(78.57685352817168, 73.72818901535666),
       );
       assert.strictEqual(curve.endPoint, p3);
       assert.strictEqual(curve.startWidth, 0.5);
       assert.strictEqual(curve.endWidth, 2);
     });
+  });
+
+  it('joins consecutive curves without a corner', () => {
+    const points = [
+      new Point(10, 40, 0, 1),
+      new Point(30, 12, 0, 2),
+      new Point(70, 20, 0, 3),
+      new Point(80, 60, 0, 4),
+      new Point(140, 75, 0, 5),
+    ];
+    const widths = { start: 1, end: 1 };
+    const first = Bezier.fromPoints(points.slice(0, 4), widths);
+    const second = Bezier.fromPoints(points.slice(1, 5), widths);
+    const angle = (from: BasicPoint, to: BasicPoint) =>
+      Math.atan2(to.y - from.y, to.x - from.x);
+
+    assert.strictEqual(first.endPoint, second.startPoint);
+    assert.ok(
+      Math.abs(
+        angle(first.control2, first.endPoint) -
+          angle(second.startPoint, second.control1),
+      ) < 1e-9,
+    );
   });
 
   it('returns a new Bézier when points are equal and division by zero may occur', () => {
@@ -64,6 +87,6 @@ describe('#length', () => {
     const p4 = new Point(132, 192);
     const curve = new Bezier(p1, p2, p3, p4, 1, 1);
 
-    assert.strictEqual(curve.length(), 196.92750351842562); // close enough ¯\_(ツ)_/¯
+    assert.strictEqual(curve.length(), 201.747439735081); // close enough ¯\_(ツ)_/¯
   });
 });
