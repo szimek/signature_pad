@@ -91,7 +91,10 @@ export default class SignaturePad extends SignatureEventTarget {
   private _data: PointGroup[] = []; // Stores all points in groups (one group per line or dot)
   private _lastVelocity = 0;
   private _lastWidth = 0;
-  private _strokeMoveUpdate: (event: SignatureEvent) => void;
+  private _strokeMoveUpdate: {
+    (event: SignatureEvent): void;
+    cancel?(): void;
+  };
   private _strokePointerId: number | undefined;
   private _strokeTouchId: number | undefined;
   private _clearCount = 0;
@@ -143,6 +146,9 @@ export default class SignaturePad extends SignatureEventTarget {
 
   public clear(): void {
     const { _ctx: ctx, canvas } = this;
+
+    // A throttled move from before must not draw on the cleared canvas
+    this._strokeMoveUpdate.cancel?.();
 
     // Clear canvas using background color
     ctx.fillStyle = this.backgroundColor;
@@ -333,6 +339,9 @@ export default class SignaturePad extends SignatureEventTarget {
   }
 
   private _removeMoveUpEventListeners(): void {
+    // A throttled move that is still waiting must not be added to the next stroke
+    this._strokeMoveUpdate.cancel?.();
+
     const { removeEventListener } = this._getListenerFunctions();
     removeEventListener('pointermove', this._handlePointerMove);
     removeEventListener('pointerup', this._handlePointerUp);
