@@ -208,6 +208,33 @@ test('redraw draws strokes on top of a fromDataURL background image', async ({
   await expectCanvasScreenshot(canvas, 'redraw-with-background-image.png');
 });
 
+test('toSVG stretches the background image like fromDataURL', async ({
+  page,
+}) => {
+  await initPad(page);
+  await page.evaluate(async () => {
+    // A square image on a 2:1 canvas
+    const source = document.createElement('canvas');
+    source.width = 10;
+    source.height = 10;
+    const ctx = source.getContext('2d') as CanvasRenderingContext2D;
+    ctx.fillStyle = 'rgb(255, 0, 0)';
+    ctx.fillRect(0, 0, 10, 10);
+    await window.pad.fromDataURL(source.toDataURL());
+  });
+  expect(await getPixel(page, 20, 75)).toEqual([255, 0, 0, 255]);
+
+  await page.evaluate(async () => {
+    const image = new Image();
+    image.src = window.pad.toDataURL('image/svg+xml', { includeDataUrl: true });
+    await image.decode();
+    window.pad.clear();
+    const ctx = window.canvas.getContext('2d') as CanvasRenderingContext2D;
+    ctx.drawImage(image, 0, 0);
+  });
+  expect(await getPixel(page, 20, 75)).toEqual([255, 0, 0, 255]);
+});
+
 test('renders strokes drawn with mouse input', async ({ page }) => {
   const canvas = await initPad(page, {
     throttle: 0,

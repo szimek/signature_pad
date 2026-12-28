@@ -575,6 +575,30 @@ describe('#toSVG', () => {
     assert.strictEqual(line?.getAttribute('stroke-linecap'), 'round');
   });
 
+  it('stretches the embedded image like fromDataURL', () => {
+    const pad = new SignaturePad(canvas);
+    pad.fromDataURL('data:image/png;base64,iVBORw0KGgo=');
+
+    const svg = new DOMParser().parseFromString(
+      pad.toSVG({ includeDataUrl: true }),
+      'image/svg+xml',
+    );
+    const image = svg.querySelector('image');
+
+    // Attribute names are case-sensitive in SVG.
+    assert.strictEqual(image?.getAttribute('preserveAspectRatio'), 'none');
+  });
+
+  it('creates every SVG element in the SVG namespace', (t) => {
+    const pad = new SignaturePad(canvas, { backgroundColor: '#fcc' });
+    pad.fromData(face);
+    const createElement = t.mock.method(document, 'createElement');
+
+    pad.toSVG({ includeBackgroundColor: true });
+
+    assert.strictEqual(createElement.mock.callCount(), 0);
+  });
+
   it('returns SVG image with backgroundColor', (t) => {
     const pad = new SignaturePad(canvas, { backgroundColor: '#fcc' });
     pad.fromData(face);
