@@ -114,6 +114,10 @@ signaturePad.on();
 <dd>(float) Weight used to modify new velocity based on the previous velocity. Defaults to <code>0.7</code>.</dd>
 <dt>canvasContextOptions</dt>
 <dd>(CanvasRenderingContext2DSettings) part of the Canvas API, provides the 2D rendering context for the drawing surface of a <code>canvas</code> element. It is used for drawing shapes, text, images, and other objects (<a href="https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/getContextAttributes">MDN</a>).</dd>
+<dt>coalescedEvents</dt>
+<dd>(boolean) Add a point for every sample the browser coalesced into a <code>pointermove</code> event (<a href="https://developer.mozilla.org/en-US/docs/Web/API/PointerEvent/getCoalescedEvents">MDN</a>), each with the time of its own sample. A pen can report 120–240 samples per second while <code>pointermove</code> fires once per frame, so this keeps the strokes and the data from <code>#toData</code> closer to what was drawn. These samples are not throttled; <code>minDistance</code> still applies. Pointer events only. Defaults to <code>false</code>.</dd>
+<dt>recordPointerDetails</dt>
+<dd>(boolean) Also store <code>pointerType</code>, <code>tiltX</code>, <code>tiltY</code> and <code>twist</code> in each point returned by <code>#toData</code>, e.g. to keep the pen data of a signature. Pointer events only (on iPadOS the pad uses touch events, which do not have them). Defaults to <code>false</code>.</dd>
 </dl>
 
 You can set options during initialization:
