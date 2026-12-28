@@ -1304,6 +1304,19 @@ describe('user interactions', () => {
 
 describe('throttled moves.', () => {
   const waitForTimer = () => new Promise((resolve) => setTimeout(resolve, 150));
+  let pad: SignaturePad;
+
+  beforeEach(() => {
+    pad = new SignaturePad(canvas, { throttle: 100 });
+  });
+
+  afterEach(() => {
+    pad.off();
+  });
+
+  function getPoints() {
+    return pad.toData().map(({ points }) => points.map(({ x }) => x));
+  }
 
   function startStroke() {
     canvas.dispatchEvent(
@@ -1336,8 +1349,6 @@ describe('throttled moves.', () => {
   }
 
   it('does not add a waiting move to the next stroke', async () => {
-    const pad = new SignaturePad(canvas, { throttle: 100 });
-
     // The second move waits for the timer
     startStroke();
     window.dispatchEvent(
@@ -1360,23 +1371,51 @@ describe('throttled moves.', () => {
     );
     await waitForTimer();
 
-    assert.deepStrictEqual(
-      pad.toData().map(({ points }) => points.map(({ x }) => x)),
-      [[10, 30, 70], [200]],
+    assert.deepStrictEqual(getPoints(), [[10, 30, 70], [200]]);
+  });
+
+  it('does not throttle the first move of the next stroke', () => {
+    startStroke();
+    window.dispatchEvent(
+      new PointerEvent('pointerup', {
+        pointerId: 1,
+        clientX: 70,
+        clientY: 10,
+        pressure: 1,
+        buttons: 0,
+      }),
     );
+    startStroke();
+
+    assert.deepStrictEqual(getPoints(), [
+      [10, 30, 70],
+      [10, 30],
+    ]);
   });
 
   it('does not add a waiting move after off()', async () => {
-    const pad = new SignaturePad(canvas, { throttle: 100 });
-
     startStroke();
     pad.off();
     await waitForTimer();
 
-    assert.deepStrictEqual(
-      pad.toData()[0].points.map(({ x }) => x),
-      [10, 30],
-    );
+    assert.deepStrictEqual(getPoints(), [[10, 30]]);
+  });
+
+  it('does not add a waiting move after clear()', async () => {
+    startStroke();
+    pad.clear();
+    await waitForTimer();
+
+    assert.ok(pad.isEmpty());
+    assert.deepStrictEqual(getPoints(), []);
+  });
+
+  it('does not add a waiting move to the data of fromData()', async () => {
+    startStroke();
+    pad.fromData(structuredClone(twoPointLine));
+    await waitForTimer();
+
+    assert.deepStrictEqual(getPoints(), [[20, 80]]);
   });
 });
 

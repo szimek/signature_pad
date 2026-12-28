@@ -54,6 +54,10 @@ export function throttle(
       window.clearTimeout(timeout);
       timeout = null;
     }
+
+    previous = 0;
+    storedContext = null;
+    storedArgs = [];
   };
 
   return wrapper;

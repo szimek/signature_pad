@@ -146,6 +146,9 @@ export default class SignaturePad extends SignatureEventTarget {
   public clear(): void {
     const { _ctx: ctx, canvas } = this;
 
+    // A throttled move from before must not draw on the cleared canvas
+    this._strokeMoveUpdate.cancel?.();
+
     // Clear canvas using background color
     ctx.fillStyle = this.backgroundColor;
     // The context still holds the composite operation of the last stroke. With
