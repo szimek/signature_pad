@@ -46,23 +46,23 @@ export class Bezier {
   }
 
   public startPoint: Point;
-  public control2: BasicPoint;
   public control1: BasicPoint;
+  public control2: BasicPoint;
   public endPoint: Point;
   public startWidth: number;
   public endWidth: number;
 
   constructor(
     startPoint: Point,
-    control2: BasicPoint,
     control1: BasicPoint,
+    control2: BasicPoint,
     endPoint: Point,
     startWidth: number,
     endWidth: number,
   ) {
     this.startPoint = startPoint;
-    this.control2 = control2;
     this.control1 = control1;
+    this.control2 = control2;
     this.endPoint = endPoint;
     this.startWidth = startWidth;
     this.endWidth = endWidth;
