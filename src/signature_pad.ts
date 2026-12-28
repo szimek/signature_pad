@@ -164,6 +164,7 @@ export default class SignaturePad extends SignatureEventTarget {
     // `_drawingStroke` stays true, so the pad can never draw again.
     if (!this._drawingStroke) {
       this._strokePointerId = undefined;
+      this._strokeTouchId = undefined;
     }
   }
 
@@ -445,11 +446,16 @@ export default class SignaturePad extends SignatureEventTarget {
     const touch = event.changedTouches[0];
     this._strokeTouchId = touch.identifier;
     this._strokeBegin(this._touchEventToSignatureEvent(event, touch));
+
+    // A `beginStroke` listener cancelled the stroke
+    if (!this._drawingStroke) {
+      this._strokeTouchId = undefined;
+    }
   }
 
   private _handleTouchMove(event: TouchEvent): void {
     const touch = this._getStrokeTouch(event);
-    if (event.targetTouches.length !== 1 || !touch) {
+    if (!touch) {
       return;
     }
 
@@ -703,6 +709,7 @@ export default class SignaturePad extends SignatureEventTarget {
 
     this._drawingStroke = false;
     this._strokePointerId = undefined;
+    this._strokeTouchId = undefined;
     this.dispatchEvent(new CustomEvent('endStroke', { detail: event }));
   }
 
@@ -724,6 +731,9 @@ export default class SignaturePad extends SignatureEventTarget {
   }
 
   private _handleTouchEvents(): void {
+    this._drawingStroke = false;
+    this._strokeTouchId = undefined;
+
     this.canvas.addEventListener('touchstart', this._handleTouchStart, {
       passive: false,
     });

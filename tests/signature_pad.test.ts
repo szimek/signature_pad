@@ -1446,16 +1446,20 @@ describe('several touches.', () => {
   function dispatchTouch(
     target: EventTarget,
     type: string,
-    [identifier, clientX, clientY]: [number, number, number],
+    changedTouches: [identifier: number, clientX: number, clientY: number][],
     targetTouches: number,
   ) {
-    target.dispatchEvent(
-      new TouchEvent(type, {
-        cancelable: true,
-        targetTouches: Array(targetTouches).fill({}) as Touch[],
-        changedTouches: [{ identifier, clientX, clientY, force: 1 } as Touch],
-      }),
-    );
+    const event = new TouchEvent(type, {
+      cancelable: true,
+      targetTouches: Array(targetTouches).fill({}) as Touch[],
+      changedTouches: changedTouches.map(
+        ([identifier, clientX, clientY]) =>
+          ({ identifier, clientX, clientY, force: 1 }) as Touch,
+      ),
+    });
+    const preventDefault = mock.method(event, 'preventDefault');
+    target.dispatchEvent(event);
+    return preventDefault.mock.calls.length > 0;
   }
 
   function getPoints() {
@@ -1474,14 +1478,17 @@ describe('several touches.', () => {
 
   ['touchend', 'touchcancel'].forEach((type) => {
     it(`ignores a touch outside of the canvas until its ${type}`, () => {
-      dispatchTouch(canvas, 'touchstart', [1, 50, 30], 1);
+      dispatchTouch(canvas, 'touchstart', [[1, 50, 30]], 1);
       // The events of the palm bubble from another element to the window
-      dispatchTouch(window, 'touchmove', [2, 240, 40], 1);
-      dispatchTouch(window, type, [2, 240, 50], 0);
+      const prevented = [
+        dispatchTouch(window, 'touchmove', [[2, 240, 40]], 1),
+        dispatchTouch(window, type, [[2, 240, 50]], 0),
+      ];
+      assert.deepStrictEqual(prevented, [false, false]);
       assert.strictEqual(endStroke.mock.calls.length, 0);
 
-      dispatchTouch(window, 'touchmove', [1, 50, 45], 1);
-      dispatchTouch(window, 'touchend', [1, 50, 60], 0);
+      dispatchTouch(window, 'touchmove', [[1, 50, 45]], 1);
+      dispatchTouch(window, 'touchend', [[1, 50, 60]], 0);
       assert.strictEqual(endStroke.mock.calls.length, 1);
       assert.deepStrictEqual(getPoints(), [
         [
@@ -1493,20 +1500,56 @@ describe('several touches.', () => {
     });
   });
 
-  it('ends the stroke with its touch while another one stays on the canvas', () => {
-    dispatchTouch(canvas, 'touchstart', [1, 50, 30], 1);
-    dispatchTouch(canvas, 'touchstart', [2, 240, 40], 2);
-    dispatchTouch(window, 'touchend', [1, 50, 60], 1);
+  it('follows the touch of the stroke while another one stays on the canvas', () => {
+    dispatchTouch(canvas, 'touchstart', [[1, 50, 30]], 1);
+    dispatchTouch(canvas, 'touchstart', [[2, 240, 40]], 2);
+    assert.ok(dispatchTouch(window, 'touchmove', [[1, 50, 45]], 2));
+    dispatchTouch(window, 'touchend', [[1, 50, 60]], 1);
     assert.strictEqual(endStroke.mock.calls.length, 1);
 
-    dispatchTouch(window, 'touchmove', [2, 240, 60], 1);
-    dispatchTouch(window, 'touchend', [2, 240, 80], 0);
+    dispatchTouch(window, 'touchmove', [[2, 240, 60]], 1);
+    dispatchTouch(window, 'touchend', [[2, 240, 80]], 0);
     assert.deepStrictEqual(getPoints(), [
       [
         [50, 30],
+        [50, 45],
         [50, 60],
       ],
     ]);
+  });
+
+  it('finds the touch of the stroke among several changed touches', () => {
+    // 0 is a valid identifier
+    dispatchTouch(canvas, 'touchstart', [[0, 50, 30]], 1);
+    const palm: [number, number, number] = [2, 240, 40];
+    dispatchTouch(window, 'touchmove', [palm, [0, 50, 45]], 1);
+    dispatchTouch(window, 'touchend', [palm, [0, 50, 60]], 0);
+    assert.strictEqual(endStroke.mock.calls.length, 1);
+    assert.deepStrictEqual(getPoints(), [
+      [
+        [50, 30],
+        [50, 45],
+        [50, 60],
+      ],
+    ]);
+  });
+
+  it('keeps the touch id only while its stroke is active', () => {
+    dispatchTouch(canvas, 'touchstart', [[1, 50, 30]], 1);
+    signpad.clear();
+    assert.strictEqual(signpad['_strokeTouchId'], 1);
+    dispatchTouch(window, 'touchend', [[1, 50, 60]], 0);
+    assert.strictEqual(signpad['_strokeTouchId'], undefined);
+
+    dispatchTouch(canvas, 'touchstart', [[1, 50, 30]], 1);
+    signpad.off();
+    signpad['_handleTouchEvents']();
+    assert.strictEqual(signpad['_drawingStroke'], false);
+    assert.strictEqual(signpad['_strokeTouchId'], undefined);
+
+    signpad.addEventListener('beginStroke', (event) => event.preventDefault());
+    dispatchTouch(canvas, 'touchstart', [[1, 50, 30]], 1);
+    assert.strictEqual(signpad['_strokeTouchId'], undefined);
   });
 });
 
