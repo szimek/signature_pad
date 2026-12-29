@@ -91,8 +91,12 @@ export default class SignaturePad extends SignatureEventTarget {
   private _data: PointGroup[] = []; // Stores all points in groups (one group per line or dot)
   private _lastVelocity = 0;
   private _lastWidth = 0;
-  private _strokeMoveUpdate: (event: SignatureEvent) => void;
+  private _strokeMoveUpdate: {
+    (event: SignatureEvent): void;
+    cancel?(): void;
+  };
   private _strokePointerId: number | undefined;
+  private _strokeTouchId: number | undefined;
   private _clearCount = 0;
   /* tslint:enable: variable-name */
 
@@ -143,6 +147,9 @@ export default class SignaturePad extends SignatureEventTarget {
   public clear(): void {
     const { _ctx: ctx, canvas } = this;
 
+    // A throttled move from before must not draw on the cleared canvas
+    this._strokeMoveUpdate.cancel?.();
+
     // Clear canvas using background color
     ctx.fillStyle = this.backgroundColor;
     // The context still holds the composite operation of the last stroke. With
@@ -163,6 +170,7 @@ export default class SignaturePad extends SignatureEventTarget {
     // `_drawingStroke` stays true, so the pad can never draw again.
     if (!this._drawingStroke) {
       this._strokePointerId = undefined;
+      this._strokeTouchId = undefined;
     }
   }
 
@@ -331,6 +339,9 @@ export default class SignaturePad extends SignatureEventTarget {
   }
 
   private _removeMoveUpEventListeners(): void {
+    // A throttled move that is still waiting must not be added to the next stroke
+    this._strokeMoveUpdate.cancel?.();
+
     const { removeEventListener } = this._getListenerFunctions();
     removeEventListener('pointermove', this._handlePointerMove);
     removeEventListener('pointerup', this._handlePointerUp);
@@ -384,8 +395,18 @@ export default class SignaturePad extends SignatureEventTarget {
     };
   }
 
-  private _touchEventToSignatureEvent(event: TouchEvent): SignatureEvent {
-    const touch = event.changedTouches[0];
+  // Events of touches outside of the canvas (e.g. a resting palm) reach the
+  // window too. Find the touch that draws the current stroke.
+  private _getStrokeTouch(event: TouchEvent): Touch | undefined {
+    return Array.from(event.changedTouches).find(
+      (touch) => touch.identifier === this._strokeTouchId,
+    );
+  }
+
+  private _touchEventToSignatureEvent(
+    event: TouchEvent,
+    touch: Touch,
+  ): SignatureEvent {
     return {
       event: event,
       type: event.type,
@@ -431,11 +452,19 @@ export default class SignaturePad extends SignatureEventTarget {
       event.preventDefault();
     }
 
-    this._strokeBegin(this._touchEventToSignatureEvent(event));
+    const touch = event.changedTouches[0];
+    this._strokeTouchId = touch.identifier;
+    this._strokeBegin(this._touchEventToSignatureEvent(event, touch));
+
+    // A `beginStroke` listener cancelled the stroke
+    if (!this._drawingStroke) {
+      this._strokeTouchId = undefined;
+    }
   }
 
   private _handleTouchMove(event: TouchEvent): void {
-    if (event.targetTouches.length !== 1) {
+    const touch = this._getStrokeTouch(event);
+    if (!touch) {
       return;
     }
 
@@ -445,15 +474,16 @@ export default class SignaturePad extends SignatureEventTarget {
     }
 
     if (!this._drawingStroke) {
-      this._strokeEnd(this._touchEventToSignatureEvent(event), false);
+      this._strokeEnd(this._touchEventToSignatureEvent(event, touch), false);
       return;
     }
 
-    this._strokeMoveUpdate(this._touchEventToSignatureEvent(event));
+    this._strokeMoveUpdate(this._touchEventToSignatureEvent(event, touch));
   }
 
   private _handleTouchEnd(event: TouchEvent): void {
-    if (event.targetTouches.length !== 0) {
+    const touch = this._getStrokeTouch(event);
+    if (!touch) {
       return;
     }
 
@@ -461,7 +491,7 @@ export default class SignaturePad extends SignatureEventTarget {
       event.preventDefault();
     }
 
-    this._strokeEnd(this._touchEventToSignatureEvent(event));
+    this._strokeEnd(this._touchEventToSignatureEvent(event, touch));
   }
 
   private _handlePointerCancel(event: PointerEvent): void {
@@ -474,11 +504,16 @@ export default class SignaturePad extends SignatureEventTarget {
   }
 
   private _handleTouchCancel(event: TouchEvent): void {
+    const touch = this._getStrokeTouch(event);
+    if (!touch) {
+      return;
+    }
+
     if (event.cancelable) {
       event.preventDefault();
     }
 
-    this._strokeEnd(this._touchEventToSignatureEvent(event), false);
+    this._strokeEnd(this._touchEventToSignatureEvent(event, touch), false);
   }
 
   private _getPointerId(event: PointerEvent) {
@@ -687,6 +722,7 @@ export default class SignaturePad extends SignatureEventTarget {
 
     this._drawingStroke = false;
     this._strokePointerId = undefined;
+    this._strokeTouchId = undefined;
     this.dispatchEvent(new CustomEvent('endStroke', { detail: event }));
   }
 
@@ -708,6 +744,9 @@ export default class SignaturePad extends SignatureEventTarget {
   }
 
   private _handleTouchEvents(): void {
+    this._drawingStroke = false;
+    this._strokeTouchId = undefined;
+
     this.canvas.addEventListener('touchstart', this._handleTouchStart, {
       passive: false,
     });
@@ -945,16 +984,17 @@ export default class SignaturePad extends SignatureEventTarget {
     const minY = 0;
     const maxX = this.canvas.width / ratio;
     const maxY = this.canvas.height / ratio;
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
 
-    svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    svg.setAttribute('xmlns', svgNS);
     svg.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
     svg.setAttribute('viewBox', `${minX} ${minY} ${maxX} ${maxY}`);
     svg.setAttribute('width', maxX.toString());
     svg.setAttribute('height', maxY.toString());
 
     if (includeBackgroundColor && this.backgroundColor) {
-      const rect = document.createElement('rect');
+      const rect = document.createElementNS(svgNS, 'rect');
       rect.setAttribute('width', '100%');
       rect.setAttribute('height', '100%');
       rect.setAttribute('fill', this.backgroundColor);
@@ -971,7 +1011,8 @@ export default class SignaturePad extends SignatureEventTarget {
       const xOffset = this._dataUrlOptions?.xOffset || 0;
       const yOffset = this._dataUrlOptions?.yOffset || 0;
 
-      const image = document.createElement('image');
+      // An HTML element would lowercase `preserveAspectRatio`, which SVG ignores.
+      const image = document.createElementNS(svgNS, 'image');
       image.setAttribute('x', xOffset.toString());
       image.setAttribute('y', yOffset.toString());
       image.setAttribute('width', width.toString());
@@ -990,7 +1031,7 @@ export default class SignaturePad extends SignatureEventTarget {
       pointGroups,
 
       (curve, { penColor }) => {
-        const path = document.createElement('path');
+        const path = document.createElementNS(svgNS, 'path');
 
         // Need to check curve for NaN values, these pop up when drawing
         // lines on the canvas that are not continuous. E.g. Sharp corners
@@ -1019,7 +1060,7 @@ export default class SignaturePad extends SignatureEventTarget {
       },
 
       (point, { penColor, dotSize, minWidth, maxWidth }) => {
-        const circle = document.createElement('circle');
+        const circle = document.createElementNS(svgNS, 'circle');
         const size = dotSize > 0 ? dotSize : (minWidth + maxWidth) / 2;
         circle.setAttribute('r', size.toString());
         circle.setAttribute('cx', point.x.toString());
@@ -1030,7 +1071,7 @@ export default class SignaturePad extends SignatureEventTarget {
       },
 
       (startPoint, endPoint, options) => {
-        const line = document.createElement('line');
+        const line = document.createElementNS(svgNS, 'line');
 
         line.setAttribute('x1', startPoint.x.toString());
         line.setAttribute('y1', startPoint.y.toString());

@@ -575,6 +575,30 @@ describe('#toSVG', () => {
     assert.strictEqual(line?.getAttribute('stroke-linecap'), 'round');
   });
 
+  it('stretches the embedded image like fromDataURL', () => {
+    const pad = new SignaturePad(canvas);
+    pad.fromDataURL('data:image/png;base64,iVBORw0KGgo=');
+
+    const svg = new DOMParser().parseFromString(
+      pad.toSVG({ includeDataUrl: true }),
+      'image/svg+xml',
+    );
+    const image = svg.querySelector('image');
+
+    // Attribute names are case-sensitive in SVG.
+    assert.strictEqual(image?.getAttribute('preserveAspectRatio'), 'none');
+  });
+
+  it('creates every SVG element in the SVG namespace', (t) => {
+    const pad = new SignaturePad(canvas, { backgroundColor: '#fcc' });
+    pad.fromData(face);
+    const createElement = t.mock.method(document, 'createElement');
+
+    pad.toSVG({ includeBackgroundColor: true });
+
+    assert.strictEqual(createElement.mock.callCount(), 0);
+  });
+
   it('returns SVG image with backgroundColor', (t) => {
     const pad = new SignaturePad(canvas, { backgroundColor: '#fcc' });
     pad.fromData(face);
@@ -1302,36 +1326,120 @@ describe('user interactions', () => {
   });
 });
 
-describe('short strokes.', () => {
-  it('draws a line when a stroke has only two points', () => {
-    const pad = new SignaturePad(canvas);
-    const ctx = canvas.getContext('2d')!;
-    const lineTo = mock.method(ctx, 'lineTo');
+describe('throttled moves.', () => {
+  const waitForTimer = () => new Promise((resolve) => setTimeout(resolve, 150));
+  let pad: SignaturePad;
 
+  beforeEach(() => {
+    pad = new SignaturePad(canvas, { throttle: 100 });
+  });
+
+  afterEach(() => {
+    pad.off();
+  });
+
+  function getPoints() {
+    return pad.toData().map(({ points }) => points.map(({ x }) => x));
+  }
+
+  function startStroke() {
     canvas.dispatchEvent(
       new PointerEvent('pointerdown', {
         pointerId: 1,
-        clientX: 20,
-        clientY: 30,
+        clientX: 10,
+        clientY: 10,
         pressure: 1,
         buttons: 1,
       }),
     );
     window.dispatchEvent(
+      new PointerEvent('pointermove', {
+        pointerId: 1,
+        clientX: 30,
+        clientY: 10,
+        pressure: 1,
+        buttons: 1,
+      }),
+    );
+    window.dispatchEvent(
+      new PointerEvent('pointermove', {
+        pointerId: 1,
+        clientX: 50,
+        clientY: 10,
+        pressure: 1,
+        buttons: 1,
+      }),
+    );
+  }
+
+  it('does not add a waiting move to the next stroke', async () => {
+    // The second move waits for the timer
+    startStroke();
+    window.dispatchEvent(
       new PointerEvent('pointerup', {
         pointerId: 1,
-        clientX: 80,
-        clientY: 90,
+        clientX: 70,
+        clientY: 10,
         pressure: 1,
         buttons: 0,
       }),
     );
-
-    assert.strictEqual(pad.toData()[0].points.length, 2);
-    assert.deepStrictEqual(
-      lineTo.mock.calls.map((call) => call.arguments),
-      [[80, 90]],
+    canvas.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        pointerId: 1,
+        clientX: 200,
+        clientY: 100,
+        pressure: 1,
+        buttons: 1,
+      }),
     );
+    await waitForTimer();
+
+    assert.deepStrictEqual(getPoints(), [[10, 30, 70], [200]]);
+  });
+
+  it('does not throttle the first move of the next stroke', () => {
+    startStroke();
+    window.dispatchEvent(
+      new PointerEvent('pointerup', {
+        pointerId: 1,
+        clientX: 70,
+        clientY: 10,
+        pressure: 1,
+        buttons: 0,
+      }),
+    );
+    startStroke();
+
+    assert.deepStrictEqual(getPoints(), [
+      [10, 30, 70],
+      [10, 30],
+    ]);
+  });
+
+  it('does not add a waiting move after off()', async () => {
+    startStroke();
+    pad.off();
+    await waitForTimer();
+
+    assert.deepStrictEqual(getPoints(), [[10, 30]]);
+  });
+
+  it('does not add a waiting move after clear()', async () => {
+    startStroke();
+    pad.clear();
+    await waitForTimer();
+
+    assert.ok(pad.isEmpty());
+    assert.deepStrictEqual(getPoints(), []);
+  });
+
+  it('does not add a waiting move to the data of fromData()', async () => {
+    startStroke();
+    pad.fromData(structuredClone(twoPointLine));
+    await waitForTimer();
+
+    assert.deepStrictEqual(getPoints(), [[20, 80]]);
   });
 });
 
@@ -1469,6 +1577,120 @@ describe(`touch events.`, () => {
 
     assert.strictEqual(beginStroke.mock.calls.length, 2);
     assert.strictEqual(endStroke.mock.calls.length, 2);
+  });
+});
+
+describe('several touches.', () => {
+  let signpad: SignaturePad;
+  let endStroke: ReturnType<typeof mock.fn>;
+
+  function dispatchTouch(
+    target: EventTarget,
+    type: string,
+    changedTouches: [identifier: number, clientX: number, clientY: number][],
+    targetTouches: number,
+  ) {
+    const event = new TouchEvent(type, {
+      cancelable: true,
+      targetTouches: Array(targetTouches).fill({}) as Touch[],
+      changedTouches: changedTouches.map(
+        ([identifier, clientX, clientY]) =>
+          ({ identifier, clientX, clientY, force: 1 }) as Touch,
+      ),
+    });
+    const preventDefault = mock.method(event, 'preventDefault');
+    target.dispatchEvent(event);
+    return preventDefault.mock.calls.length > 0;
+  }
+
+  function getPoints() {
+    return signpad
+      .toData()
+      .map(({ points }) => points.map(({ x, y }) => [x, y]));
+  }
+
+  beforeEach(() => {
+    signpad = new SignaturePad(canvas, { throttle: 0 });
+    signpad.off();
+    signpad['_handleTouchEvents']();
+    endStroke = mock.fn();
+    signpad.addEventListener('endStroke', endStroke);
+  });
+
+  ['touchend', 'touchcancel'].forEach((type) => {
+    it(`ignores a touch outside of the canvas until its ${type}`, () => {
+      dispatchTouch(canvas, 'touchstart', [[1, 50, 30]], 1);
+      // The events of the palm bubble from another element to the window
+      const prevented = [
+        dispatchTouch(window, 'touchmove', [[2, 240, 40]], 1),
+        dispatchTouch(window, type, [[2, 240, 50]], 0),
+      ];
+      assert.deepStrictEqual(prevented, [false, false]);
+      assert.strictEqual(endStroke.mock.calls.length, 0);
+
+      dispatchTouch(window, 'touchmove', [[1, 50, 45]], 1);
+      dispatchTouch(window, 'touchend', [[1, 50, 60]], 0);
+      assert.strictEqual(endStroke.mock.calls.length, 1);
+      assert.deepStrictEqual(getPoints(), [
+        [
+          [50, 30],
+          [50, 45],
+          [50, 60],
+        ],
+      ]);
+    });
+  });
+
+  it('follows the touch of the stroke while another one stays on the canvas', () => {
+    dispatchTouch(canvas, 'touchstart', [[1, 50, 30]], 1);
+    dispatchTouch(canvas, 'touchstart', [[2, 240, 40]], 2);
+    assert.ok(dispatchTouch(window, 'touchmove', [[1, 50, 45]], 2));
+    dispatchTouch(window, 'touchend', [[1, 50, 60]], 1);
+    assert.strictEqual(endStroke.mock.calls.length, 1);
+
+    dispatchTouch(window, 'touchmove', [[2, 240, 60]], 1);
+    dispatchTouch(window, 'touchend', [[2, 240, 80]], 0);
+    assert.deepStrictEqual(getPoints(), [
+      [
+        [50, 30],
+        [50, 45],
+        [50, 60],
+      ],
+    ]);
+  });
+
+  it('finds the touch of the stroke among several changed touches', () => {
+    // 0 is a valid identifier
+    dispatchTouch(canvas, 'touchstart', [[0, 50, 30]], 1);
+    const palm: [number, number, number] = [2, 240, 40];
+    dispatchTouch(window, 'touchmove', [palm, [0, 50, 45]], 1);
+    dispatchTouch(window, 'touchend', [palm, [0, 50, 60]], 0);
+    assert.strictEqual(endStroke.mock.calls.length, 1);
+    assert.deepStrictEqual(getPoints(), [
+      [
+        [50, 30],
+        [50, 45],
+        [50, 60],
+      ],
+    ]);
+  });
+
+  it('keeps the touch id only while its stroke is active', () => {
+    dispatchTouch(canvas, 'touchstart', [[1, 50, 30]], 1);
+    signpad.clear();
+    assert.strictEqual(signpad['_strokeTouchId'], 1);
+    dispatchTouch(window, 'touchend', [[1, 50, 60]], 0);
+    assert.strictEqual(signpad['_strokeTouchId'], undefined);
+
+    dispatchTouch(canvas, 'touchstart', [[1, 50, 30]], 1);
+    signpad.off();
+    signpad['_handleTouchEvents']();
+    assert.strictEqual(signpad['_drawingStroke'], false);
+    assert.strictEqual(signpad['_strokeTouchId'], undefined);
+
+    signpad.addEventListener('beginStroke', (event) => event.preventDefault());
+    dispatchTouch(canvas, 'touchstart', [[1, 50, 30]], 1);
+    assert.strictEqual(signpad['_strokeTouchId'], undefined);
   });
 });
 
@@ -1615,5 +1837,38 @@ describe('Signature events.', () => {
 
     signpad.removeEventListener('beginStroke', cancelEvent);
     signpad.removeEventListener('endStroke', endStroke);
+  });
+});
+
+describe('short strokes.', () => {
+  it('draws a line when a stroke has only two points', () => {
+    const pad = new SignaturePad(canvas);
+    const ctx = canvas.getContext('2d')!;
+    const lineTo = mock.method(ctx, 'lineTo');
+
+    canvas.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        pointerId: 1,
+        clientX: 20,
+        clientY: 30,
+        pressure: 1,
+        buttons: 1,
+      }),
+    );
+    window.dispatchEvent(
+      new PointerEvent('pointerup', {
+        pointerId: 1,
+        clientX: 80,
+        clientY: 90,
+        pressure: 1,
+        buttons: 0,
+      }),
+    );
+
+    assert.strictEqual(pad.toData()[0].points.length, 2);
+    assert.deepStrictEqual(
+      lineTo.mock.calls.map((call) => call.arguments),
+      [[80, 90]],
+    );
   });
 });
