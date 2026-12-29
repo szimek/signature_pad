@@ -1839,3 +1839,36 @@ describe('Signature events.', () => {
     signpad.removeEventListener('endStroke', endStroke);
   });
 });
+
+describe('short strokes.', () => {
+  it('draws a line when a stroke has only two points', () => {
+    const pad = new SignaturePad(canvas);
+    const ctx = canvas.getContext('2d')!;
+    const lineTo = mock.method(ctx, 'lineTo');
+
+    canvas.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        pointerId: 1,
+        clientX: 20,
+        clientY: 30,
+        pressure: 1,
+        buttons: 1,
+      }),
+    );
+    window.dispatchEvent(
+      new PointerEvent('pointerup', {
+        pointerId: 1,
+        clientX: 80,
+        clientY: 90,
+        pressure: 1,
+        buttons: 0,
+      }),
+    );
+
+    assert.strictEqual(pad.toData()[0].points.length, 2);
+    assert.deepStrictEqual(
+      lineTo.mock.calls.map((call) => call.arguments),
+      [[80, 90]],
+    );
+  });
+});
