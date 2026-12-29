@@ -1,3 +1,14 @@
+## [5.1.12](https://github.com/szimek/signature_pad/compare/v5.1.11...v5.1.12) (2026-12-29)
+
+
+### Bug Fixes
+
+* do not add a throttled move to the next stroke ([#943](https://github.com/szimek/signature_pad/issues/943)) ([d829477](https://github.com/szimek/signature_pad/commit/d82947781cbddb40827b22a7ae21c286f800467f))
+* draw the line of a stroke with only two points ([#942](https://github.com/szimek/signature_pad/issues/942)) ([06ac389](https://github.com/szimek/signature_pad/commit/06ac38982087b159d2c6060429f6977a40154201))
+* ignore touches that do not draw the current stroke ([#944](https://github.com/szimek/signature_pad/issues/944)) ([7e45982](https://github.com/szimek/signature_pad/commit/7e45982e8d7aa45aa29a6aa984f1c5d4b533a0d4))
+* stretch the background image in toSVG() like fromDataURL() ([#946](https://github.com/szimek/signature_pad/issues/946)) ([227a781](https://github.com/szimek/signature_pad/commit/227a7818132eb704bf3d77bde6f6c4d39587d215))
+* use the control points of a curve in the right order ([#947](https://github.com/szimek/signature_pad/issues/947)) ([e2403f7](https://github.com/szimek/signature_pad/commit/e2403f796c8298c03dc1c0f35d487c85502a74d2))
+
 ## [5.1.11](https://github.com/szimek/signature_pad/compare/v5.1.10...v5.1.11) (2026-12-27)
 
 
