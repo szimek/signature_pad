@@ -1056,6 +1056,48 @@ describe('user interactions', () => {
     );
   });
 
+  it('keeps the stroke when persistentDeviceId is not known on pointerdown', () => {
+    const pad = new SignaturePad(canvas, { throttle: 0 });
+    const dispatch = (
+      target: EventTarget,
+      type: string,
+      persistentDeviceId: number,
+      init: PointerEventInit,
+    ) => {
+      const event = new PointerEvent(type, { pressure: 1, ...init });
+      Object.defineProperty(event, 'persistentDeviceId', {
+        value: persistentDeviceId,
+      });
+      target.dispatchEvent(event);
+    };
+
+    dispatch(canvas, 'pointerdown', 0, {
+      pointerId: 1,
+      clientX: 10,
+      buttons: 1,
+    });
+    dispatch(window, 'pointermove', 7, {
+      pointerId: 1,
+      clientX: 30,
+      buttons: 1,
+    });
+    dispatch(window, 'pointerup', 7, { pointerId: 1, clientX: 50 });
+    dispatch(canvas, 'pointerdown', 7, {
+      pointerId: 2,
+      clientX: 100,
+      buttons: 1,
+    });
+    dispatch(window, 'pointerup', 7, { pointerId: 2, clientX: 120 });
+
+    assert.deepStrictEqual(
+      pad.toData().map(({ points }) => points.map(({ x }) => x)),
+      [
+        [10, 30, 50],
+        [100, 120],
+      ],
+    );
+  });
+
   it('call endStroke on pointerup outside canvas', () => {
     const pad = new SignaturePad(canvas);
     const endStroke = mock.fn();
