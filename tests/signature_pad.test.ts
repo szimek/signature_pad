@@ -1417,6 +1417,22 @@ describe('throttled moves.', () => {
     ]);
   });
 
+  it('stops throttling when the option is set to 0 at runtime', () => {
+    pad.throttle = 0;
+    startStroke();
+
+    assert.deepStrictEqual(getPoints(), [[10, 30, 50]]);
+  });
+
+  it('starts throttling when the option is set at runtime', () => {
+    pad.off();
+    pad = new SignaturePad(canvas, { throttle: 0 });
+    pad.throttle = 100;
+    startStroke();
+
+    assert.deepStrictEqual(getPoints(), [[10, 30]]);
+  });
+
   it('does not add a waiting move after off()', async () => {
     startStroke();
     pad.off();

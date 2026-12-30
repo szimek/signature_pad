@@ -117,9 +117,11 @@ export default class SignaturePad extends SignatureEventTarget {
     this.compositeOperation = options.compositeOperation || 'source-over';
     this.canvasContextOptions = options.canvasContextOptions ?? {};
 
-    this._strokeMoveUpdate = this.throttle
-      ? throttle(SignaturePad.prototype._strokeUpdate, this.throttle)
-      : SignaturePad.prototype._strokeUpdate;
+    // Read the option on every move, it can be changed at runtime
+    this._strokeMoveUpdate = throttle(
+      SignaturePad.prototype._strokeUpdate,
+      () => this.throttle,
+    );
 
     this._handleMouseDown = this._handleMouseDown.bind(this);
     this._handleMouseMove = this._handleMouseMove.bind(this);
