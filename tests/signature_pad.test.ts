@@ -884,8 +884,6 @@ describe('user interactions', () => {
     const pad = new SignaturePad(canvas);
     canvas.dispatchEvent(
       new PointerEvent('pointerdown', {
-        // @ts-expect-error remove pointerId once persistentDeviceId is available
-        persistentDeviceId: 1,
         pointerId: 1,
         clientX: 50,
         clientY: 30,
@@ -895,8 +893,6 @@ describe('user interactions', () => {
     );
     canvas.dispatchEvent(
       new PointerEvent('pointerdown', {
-        // @ts-expect-error remove pointerId once persistentDeviceId is available
-        persistentDeviceId: 2,
         pointerId: 2,
         clientX: 240,
         clientY: 30,
@@ -906,8 +902,6 @@ describe('user interactions', () => {
     );
     window.dispatchEvent(
       new PointerEvent('pointermove', {
-        // @ts-expect-error remove pointerId once persistentDeviceId is available
-        persistentDeviceId: 2,
         pointerId: 2,
         clientX: 240,
         clientY: 40,
@@ -917,8 +911,6 @@ describe('user interactions', () => {
     );
     window.dispatchEvent(
       new PointerEvent('pointermove', {
-        // @ts-expect-error remove pointerId once persistentDeviceId is available
-        persistentDeviceId: 2,
         pointerId: 2,
         clientX: 240,
         clientY: 50,
@@ -928,8 +920,6 @@ describe('user interactions', () => {
     );
     window.dispatchEvent(
       new PointerEvent('pointerup', {
-        // @ts-expect-error remove pointerId once persistentDeviceId is available
-        persistentDeviceId: 2,
         pointerId: 2,
         clientX: 240,
         clientY: 50,
@@ -938,8 +928,6 @@ describe('user interactions', () => {
     );
     window.dispatchEvent(
       new PointerEvent('pointermove', {
-        // @ts-expect-error remove pointerId once persistentDeviceId is available
-        persistentDeviceId: 1,
         pointerId: 1,
         clientX: 50,
         clientY: 40,
@@ -949,8 +937,6 @@ describe('user interactions', () => {
     );
     window.dispatchEvent(
       new PointerEvent('pointermove', {
-        // @ts-expect-error remove pointerId once persistentDeviceId is available
-        persistentDeviceId: 1,
         pointerId: 1,
         clientX: 50,
         clientY: 50,
@@ -960,8 +946,6 @@ describe('user interactions', () => {
     );
     window.dispatchEvent(
       new PointerEvent('pointerup', {
-        // @ts-expect-error remove pointerId once persistentDeviceId is available
-        persistentDeviceId: 1,
         pointerId: 1,
         clientX: 50,
         clientY: 50,
@@ -982,8 +966,6 @@ describe('user interactions', () => {
     const pad = new SignaturePad(canvas);
     canvas.dispatchEvent(
       new PointerEvent('pointerdown', {
-        // @ts-expect-error remove pointerId once persistentDeviceId is available
-        persistentDeviceId: 1,
         pointerId: 1,
         isPrimary: true,
         clientX: 50,
@@ -994,8 +976,6 @@ describe('user interactions', () => {
     );
     window.dispatchEvent(
       new PointerEvent('pointermove', {
-        // @ts-expect-error remove pointerId once persistentDeviceId is available
-        persistentDeviceId: 1,
         pointerId: 1,
         isPrimary: true,
         clientX: 50,
@@ -1007,8 +987,6 @@ describe('user interactions', () => {
 
     canvas.dispatchEvent(
       new PointerEvent('pointerdown', {
-        // @ts-expect-error remove pointerId once persistentDeviceId is available
-        persistentDeviceId: 2,
         pointerId: 2,
         isPrimary: true,
         clientX: 240,
@@ -1020,8 +998,6 @@ describe('user interactions', () => {
 
     window.dispatchEvent(
       new PointerEvent('pointermove', {
-        // @ts-expect-error remove pointerId once persistentDeviceId is available
-        persistentDeviceId: 2,
         pointerId: 2,
         isPrimary: true,
         clientX: 240,
@@ -1033,8 +1009,6 @@ describe('user interactions', () => {
 
     window.dispatchEvent(
       new PointerEvent('pointerup', {
-        // @ts-expect-error remove pointerId once persistentDeviceId is available
-        persistentDeviceId: 2,
         pointerId: 2,
         isPrimary: true,
         clientX: 240,
