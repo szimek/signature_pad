@@ -170,6 +170,7 @@ export default class SignaturePad extends SignatureEventTarget {
     // ends it. Forgetting the id here makes every later event be ignored while
     // `_drawingStroke` stays true, so the pad can never draw again.
     if (!this._drawingStroke) {
+      this._strokeGroup = undefined;
       this._strokePointerId = undefined;
       this._strokeTouchId = undefined;
     }
@@ -209,10 +210,11 @@ export default class SignaturePad extends SignatureEventTarget {
 
     // The stroke that is being drawn goes on from its own points, not from the
     // last point drawn above.
-    if (this._strokeGroup) {
-      const options = this._getPointGroupOptions(this._strokeGroup);
+    const strokeGroup = this._getStrokeGroup();
+    if (strokeGroup) {
+      const options = this._getPointGroupOptions(strokeGroup);
       this._reset(options);
-      for (const { x, y, pressure, time } of this._strokeGroup.points) {
+      for (const { x, y, pressure, time } of strokeGroup.points) {
         this._addPoint(new Point(x, y, pressure, time), options);
       }
     }
@@ -220,7 +222,13 @@ export default class SignaturePad extends SignatureEventTarget {
 
   // Returns undefined when clear() or fromData() removed the group from the data
   private _getStrokeGroup(): PointGroup | undefined {
-    return this._data.find((group) => group === this._strokeGroup);
+    if (!this._drawingStroke || !this._strokeGroup) {
+      return undefined;
+    }
+
+    return this._data.lastIndexOf(this._strokeGroup) !== -1
+      ? this._strokeGroup
+      : undefined;
   }
 
   public fromDataURL(
@@ -383,9 +391,8 @@ export default class SignaturePad extends SignatureEventTarget {
       this.clear();
     }
 
-    this._drawPointGroups(pointGroups);
-
     this._data = this._data.concat(pointGroups);
+    this._drawPointGroups(pointGroups);
   }
 
   public toData(): PointGroup[] {
@@ -746,6 +753,7 @@ export default class SignaturePad extends SignatureEventTarget {
 
   private _handlePointerEvents(): void {
     this._drawingStroke = false;
+    this._strokeGroup = undefined;
     this._strokePointerId = undefined;
 
     this.canvas.addEventListener('pointerdown', this._handlePointerDown, {
@@ -755,6 +763,7 @@ export default class SignaturePad extends SignatureEventTarget {
 
   private _handleMouseEvents(): void {
     this._drawingStroke = false;
+    this._strokeGroup = undefined;
 
     this.canvas.addEventListener('mousedown', this._handleMouseDown, {
       passive: false,
@@ -763,6 +772,7 @@ export default class SignaturePad extends SignatureEventTarget {
 
   private _handleTouchEvents(): void {
     this._drawingStroke = false;
+    this._strokeGroup = undefined;
     this._strokeTouchId = undefined;
 
     this.canvas.addEventListener('touchstart', this._handleTouchStart, {

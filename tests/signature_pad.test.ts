@@ -1770,6 +1770,30 @@ describe('fromData() and redraw() in the middle of a stroke.', () => {
     assert.deepStrictEqual(getPoints(), [[200, 220, 240, 260]]);
     assert.equal(Math.min(...getCurves()), 200);
   });
+
+  it('does not keep the discarded stroke options after fromData()', () => {
+    const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+    pad.penColor = 'red';
+    pad.compositeOperation = 'destination-out';
+    dispatch(canvas, 'pointerdown', 200);
+    dispatch(window, 'pointermove', 220);
+
+    pad.fromData(structuredClone(twoPointLine));
+
+    assert.strictEqual(ctx.globalCompositeOperation, 'source-over');
+    assert.strictEqual(ctx.fillStyle, 'black');
+  });
+
+  it('clears the active stroke group after off() and on()', () => {
+    dispatch(canvas, 'pointerdown', 200);
+    assert.ok(pad['_strokeGroup']);
+
+    pad.off();
+    pad.on();
+
+    assert.strictEqual(pad['_drawingStroke'], false);
+    assert.strictEqual(pad['_strokeGroup'], undefined);
+  });
 });
 
 describe('Signature events.', () => {
