@@ -1694,6 +1694,108 @@ describe('several touches.', () => {
   });
 });
 
+describe('fromData() and redraw() in the middle of a stroke.', () => {
+  let pad: SignaturePad;
+
+  beforeEach(() => {
+    pad = new SignaturePad(canvas, { throttle: 0 });
+  });
+
+  afterEach(() => {
+    pad.off();
+  });
+
+  function dispatch(target: EventTarget, type: string, clientX: number) {
+    target.dispatchEvent(
+      new PointerEvent(type, {
+        pointerId: 1,
+        clientX,
+        clientY: 10,
+        buttons: type === 'pointerup' ? 0 : 1,
+      }),
+    );
+  }
+
+  function getPoints() {
+    return pad.toData().map(({ points }) => points.map(({ x }) => x));
+  }
+
+  // The x of every circle that a curve is made of
+  function recordCurves() {
+    const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+    const arc = mock.method(ctx, 'arc');
+    return () => arc.mock.calls.map((call) => call.arguments[0]);
+  }
+
+  it('starts a new group after fromData()', () => {
+    const data = structuredClone(twoPointLine);
+    dispatch(canvas, 'pointerdown', 200);
+    dispatch(window, 'pointermove', 220);
+    pad.fromData(data);
+    dispatch(window, 'pointermove', 240);
+    dispatch(window, 'pointerup', 260);
+
+    assert.deepStrictEqual(data, twoPointLine);
+    assert.deepStrictEqual(getPoints(), [
+      [20, 80],
+      [240, 260],
+    ]);
+  });
+
+  it('goes on with its own group after fromData() with clear: false', () => {
+    const data = structuredClone(twoPointLine);
+    dispatch(canvas, 'pointerdown', 200);
+    dispatch(window, 'pointermove', 220);
+    pad.fromData(data, { clear: false });
+    const getCurves = recordCurves();
+    dispatch(window, 'pointermove', 240);
+    dispatch(window, 'pointerup', 260);
+
+    assert.deepStrictEqual(data, twoPointLine);
+    assert.deepStrictEqual(getPoints(), [
+      [200, 220, 240, 260],
+      [20, 80],
+    ]);
+    assert.equal(Math.min(...getCurves()), 200);
+  });
+
+  it('draws the whole stroke after redraw()', () => {
+    dispatch(canvas, 'pointerdown', 200);
+    pad.redraw();
+    const getCurves = recordCurves();
+    dispatch(window, 'pointermove', 220);
+    dispatch(window, 'pointermove', 240);
+    dispatch(window, 'pointerup', 260);
+
+    assert.deepStrictEqual(getPoints(), [[200, 220, 240, 260]]);
+    assert.equal(Math.min(...getCurves()), 200);
+  });
+
+  it('does not keep the discarded stroke options after fromData()', () => {
+    const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+    pad.penColor = 'red';
+    pad.compositeOperation = 'destination-out';
+    dispatch(canvas, 'pointerdown', 200);
+    dispatch(window, 'pointermove', 220);
+
+    pad.fromData(structuredClone(twoPointLine));
+
+    assert.strictEqual(ctx.globalCompositeOperation, 'source-over');
+    assert.strictEqual(ctx.fillStyle, 'black');
+  });
+
+  it('clears the active stroke group after off() and on()', () => {
+    dispatch(canvas, 'pointerdown', 200);
+    assert.ok(pad['_strokeGroup']);
+
+    pad.off();
+    pad.on();
+
+    assert.strictEqual(pad['_drawingStroke'], false);
+    assert.strictEqual(pad['_strokeGroup'], undefined);
+  });
+});
+
 describe('Signature events.', () => {
   let signpad: SignaturePad;
   let eventDispatched: Event | undefined;

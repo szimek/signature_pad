@@ -89,6 +89,7 @@ export default class SignaturePad extends SignatureEventTarget {
   private _dataUrlOptions: FromDataUrlOptions | undefined;
   private _lastPoints: Point[] = []; // Stores up to 4 most recent points; used to generate a new curve
   private _data: PointGroup[] = []; // Stores all points in groups (one group per line or dot)
+  private _strokeGroup: PointGroup | undefined; // The group of the stroke that is being drawn
   private _lastVelocity = 0;
   private _lastWidth = 0;
   private _strokeMoveUpdate: {
@@ -169,6 +170,7 @@ export default class SignaturePad extends SignatureEventTarget {
     // ends it. Forgetting the id here makes every later event be ignored while
     // `_drawingStroke` stays true, so the pad can never draw again.
     if (!this._drawingStroke) {
+      this._strokeGroup = undefined;
       this._strokePointerId = undefined;
       this._strokeTouchId = undefined;
     }
@@ -205,6 +207,28 @@ export default class SignaturePad extends SignatureEventTarget {
       this._drawDot.bind(this),
       this._drawLine.bind(this),
     );
+
+    // The stroke that is being drawn goes on from its own points, not from the
+    // last point drawn above.
+    const strokeGroup = this._getStrokeGroup();
+    if (strokeGroup) {
+      const options = this._getPointGroupOptions(strokeGroup);
+      this._reset(options);
+      for (const { x, y, pressure, time } of strokeGroup.points) {
+        this._addPoint(new Point(x, y, pressure, time), options);
+      }
+    }
+  }
+
+  // Returns undefined when clear() or fromData() removed the group from the data
+  private _getStrokeGroup(): PointGroup | undefined {
+    if (!this._drawingStroke || !this._strokeGroup) {
+      return undefined;
+    }
+
+    return this._data.lastIndexOf(this._strokeGroup) !== -1
+      ? this._strokeGroup
+      : undefined;
   }
 
   public fromDataURL(
@@ -367,9 +391,8 @@ export default class SignaturePad extends SignatureEventTarget {
       this.clear();
     }
 
-    this._drawPointGroups(pointGroups);
-
     this._data = this._data.concat(pointGroups);
+    this._drawPointGroups(pointGroups);
   }
 
   public toData(): PointGroup[] {
@@ -644,6 +667,7 @@ export default class SignaturePad extends SignatureEventTarget {
     };
 
     this._data.push(newPointGroup);
+    this._strokeGroup = newPointGroup;
     this._reset(pointGroupOptions);
     this._strokeUpdate(event);
   }
@@ -653,9 +677,10 @@ export default class SignaturePad extends SignatureEventTarget {
       return;
     }
 
-    if (this._data.length === 0) {
-      // This can happen if clear() was called while a signature is still in progress,
-      // or if there is a race condition between start/update events.
+    const strokeGroup = this._getStrokeGroup();
+    if (!strokeGroup) {
+      // This can happen if clear() or fromData() was called while a signature is still
+      // in progress, or if there is a race condition between start/update events.
       this._strokeBegin(event);
       return;
     }
@@ -665,14 +690,13 @@ export default class SignaturePad extends SignatureEventTarget {
     );
 
     const point = this._createPoint(event.x, event.y, event.pressure);
-    const lastPointGroup = this._data[this._data.length - 1];
-    const lastPoints = lastPointGroup.points;
+    const lastPoints = strokeGroup.points;
     const lastPoint =
       lastPoints.length > 0 && lastPoints[lastPoints.length - 1];
     const isLastPointTooClose = lastPoint
       ? point.distanceTo(lastPoint) <= this.minDistance
       : false;
-    const pointGroupOptions = this._getPointGroupOptions(lastPointGroup);
+    const pointGroupOptions = this._getPointGroupOptions(strokeGroup);
 
     // Skip this point if it's too close to the previous one
     if (!lastPoint || !(lastPoint && isLastPointTooClose)) {
@@ -706,10 +730,10 @@ export default class SignaturePad extends SignatureEventTarget {
       this._strokeUpdate(event);
     }
 
-    const lastPointGroup = this._data[this._data.length - 1];
-    if (lastPointGroup) {
-      const { points } = lastPointGroup;
-      const pointGroupOptions = this._getPointGroupOptions(lastPointGroup);
+    const strokeGroup = this._getStrokeGroup();
+    if (strokeGroup) {
+      const { points } = strokeGroup;
+      const pointGroupOptions = this._getPointGroupOptions(strokeGroup);
       const curve = this._addLastPoint(pointGroupOptions);
 
       if (curve) {
@@ -721,6 +745,7 @@ export default class SignaturePad extends SignatureEventTarget {
     }
 
     this._drawingStroke = false;
+    this._strokeGroup = undefined;
     this._strokePointerId = undefined;
     this._strokeTouchId = undefined;
     this.dispatchEvent(new CustomEvent('endStroke', { detail: event }));
@@ -728,6 +753,7 @@ export default class SignaturePad extends SignatureEventTarget {
 
   private _handlePointerEvents(): void {
     this._drawingStroke = false;
+    this._strokeGroup = undefined;
     this._strokePointerId = undefined;
 
     this.canvas.addEventListener('pointerdown', this._handlePointerDown, {
@@ -737,6 +763,7 @@ export default class SignaturePad extends SignatureEventTarget {
 
   private _handleMouseEvents(): void {
     this._drawingStroke = false;
+    this._strokeGroup = undefined;
 
     this.canvas.addEventListener('mousedown', this._handleMouseDown, {
       passive: false,
@@ -745,6 +772,7 @@ export default class SignaturePad extends SignatureEventTarget {
 
   private _handleTouchEvents(): void {
     this._drawingStroke = false;
+    this._strokeGroup = undefined;
     this._strokeTouchId = undefined;
 
     this.canvas.addEventListener('touchstart', this._handleTouchStart, {
