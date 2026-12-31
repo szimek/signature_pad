@@ -516,10 +516,6 @@ export default class SignaturePad extends SignatureEventTarget {
     this._strokeEnd(this._touchEventToSignatureEvent(event, touch), false);
   }
 
-  private _getPointerId(event: PointerEvent) {
-    return event.persistentDeviceId || event.pointerId;
-  }
-
   private _allowPointerId(
     event: PointerEvent,
     allowUndefined = false,
@@ -528,7 +524,9 @@ export default class SignaturePad extends SignatureEventTarget {
       return allowUndefined;
     }
 
-    return this._getPointerId(event) === this._strokePointerId;
+    // Do not use `persistentDeviceId` here. It may still be 0 on pointerdown and
+    // get its value later in the same stroke. `pointerId` does not change.
+    return event.pointerId === this._strokePointerId;
   }
 
   private _handlePointerDown(event: PointerEvent): void {
@@ -540,7 +538,7 @@ export default class SignaturePad extends SignatureEventTarget {
       return;
     }
 
-    this._strokePointerId = this._getPointerId(event);
+    this._strokePointerId = event.pointerId;
 
     event.preventDefault();
 
