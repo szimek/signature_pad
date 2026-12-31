@@ -30,9 +30,9 @@ export function throttle(
     storedContext = this;
     storedArgs = args;
 
-    if (remaining <= 0 || remaining > wait) {
+    if (!(wait > 0) || remaining <= 0 || remaining > wait) {
       if (timeout) {
-        clearTimeout(timeout);
+        window.clearTimeout(timeout);
         timeout = null;
       }
 
