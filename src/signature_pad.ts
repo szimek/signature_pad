@@ -93,7 +93,7 @@ export default class SignaturePad extends SignatureEventTarget {
   private _lastWidth = 0;
   private _strokeMoveUpdate: {
     (event: SignatureEvent): void;
-    cancel?(): void;
+    cancel(): void;
   };
   private _strokePointerId: number | undefined;
   private _strokeTouchId: number | undefined;
@@ -117,9 +117,11 @@ export default class SignaturePad extends SignatureEventTarget {
     this.compositeOperation = options.compositeOperation || 'source-over';
     this.canvasContextOptions = options.canvasContextOptions ?? {};
 
-    this._strokeMoveUpdate = this.throttle
-      ? throttle(SignaturePad.prototype._strokeUpdate, this.throttle)
-      : SignaturePad.prototype._strokeUpdate;
+    // Read the option on every move, it can be changed at runtime
+    this._strokeMoveUpdate = throttle(
+      SignaturePad.prototype._strokeUpdate,
+      () => this.throttle,
+    );
 
     this._handleMouseDown = this._handleMouseDown.bind(this);
     this._handleMouseMove = this._handleMouseMove.bind(this);
@@ -148,7 +150,7 @@ export default class SignaturePad extends SignatureEventTarget {
     const { _ctx: ctx, canvas } = this;
 
     // A throttled move from before must not draw on the cleared canvas
-    this._strokeMoveUpdate.cancel?.();
+    this._strokeMoveUpdate.cancel();
 
     // Clear canvas using background color
     ctx.fillStyle = this.backgroundColor;
@@ -340,7 +342,7 @@ export default class SignaturePad extends SignatureEventTarget {
 
   private _removeMoveUpEventListeners(): void {
     // A throttled move that is still waiting must not be added to the next stroke
-    this._strokeMoveUpdate.cancel?.();
+    this._strokeMoveUpdate.cancel();
 
     const { removeEventListener } = this._getListenerFunctions();
     removeEventListener('pointermove', this._handlePointerMove);

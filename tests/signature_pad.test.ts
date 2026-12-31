@@ -1417,6 +1417,58 @@ describe('throttled moves.', () => {
     ]);
   });
 
+  it('stops throttling when the option is set to 0 at runtime', () => {
+    pad.throttle = 0;
+    startStroke();
+
+    assert.deepStrictEqual(getPoints(), [[10, 30, 50]]);
+  });
+
+  it('stops throttling when the option is set to NaN at runtime', () => {
+    pad.throttle = NaN;
+    startStroke();
+
+    assert.deepStrictEqual(getPoints(), [[10, 30, 50]]);
+  });
+
+  it('cancels a waiting move when throttle becomes 0 mid-stroke', async () => {
+    const errors: unknown[] = [];
+    const onError = (event: ErrorEvent) => {
+      event.preventDefault();
+      errors.push(event.error);
+    };
+    window.addEventListener('error', onError);
+
+    try {
+      startStroke();
+      pad.throttle = 0;
+      window.dispatchEvent(
+        new PointerEvent('pointermove', {
+          pointerId: 1,
+          clientX: 70,
+          clientY: 10,
+          pressure: 1,
+          buttons: 1,
+        }),
+      );
+      await waitForTimer();
+    } finally {
+      window.removeEventListener('error', onError);
+    }
+
+    assert.deepStrictEqual(errors, []);
+    assert.deepStrictEqual(getPoints(), [[10, 30, 70]]);
+  });
+
+  it('starts throttling when the option is set at runtime', () => {
+    pad.off();
+    pad = new SignaturePad(canvas, { throttle: 0 });
+    pad.throttle = 100;
+    startStroke();
+
+    assert.deepStrictEqual(getPoints(), [[10, 30]]);
+  });
+
   it('does not add a waiting move after off()', async () => {
     startStroke();
     pad.off();

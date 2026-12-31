@@ -3,7 +3,7 @@
 
 export function throttle(
   fn: (...args: any[]) => any,
-  wait = 250,
+  getWait: () => number,
 ): { (this: any, ...args: any[]): any; cancel(): void } {
   let previous = 0;
   let timeout: number | null = null;
@@ -24,14 +24,15 @@ export function throttle(
 
   function wrapper(this: any, ...args: any[]): any {
     const now = Date.now();
+    const wait = getWait();
     const remaining = wait - (now - previous);
 
     storedContext = this;
     storedArgs = args;
 
-    if (remaining <= 0 || remaining > wait) {
+    if (!(wait > 0) || remaining <= 0 || remaining > wait) {
       if (timeout) {
-        clearTimeout(timeout);
+        window.clearTimeout(timeout);
         timeout = null;
       }
 
