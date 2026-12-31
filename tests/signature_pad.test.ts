@@ -541,6 +541,43 @@ describe('#toDataURL', () => {
       /^data:image\/png/,
     );
   });
+
+  it('encodes non-Latin1 SVG content as UTF-8 base64', () => {
+    const pad = new SignaturePad(canvas);
+    const embedded =
+      'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg"><text>你好 é 😀</text></svg>';
+    pad.fromDataURL(embedded).catch(() => {});
+
+    const dataUrl = pad.toDataURL('image/svg+xml', { includeDataUrl: true });
+    assert.ok(dataUrl.startsWith(SVG_DATA_URL_PREFIX));
+
+    const bytes = Uint8Array.from(
+      atob(dataUrl.slice(SVG_DATA_URL_PREFIX.length)),
+      (char) => char.charCodeAt(0),
+    );
+    const decoded = new TextDecoder().decode(bytes);
+    assert.strictEqual(decoded, pad.toSVG({ includeDataUrl: true }));
+    assert.ok(decoded.includes('你好 é 😀'));
+  });
+
+  it('encodes long SVG content as UTF-8 base64', () => {
+    const pad = new SignaturePad(canvas);
+    const longText = '你'.repeat(70000);
+    const embedded = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg"><text>${longText}</text></svg>`;
+    pad.fromDataURL(embedded).catch(() => {});
+
+    const dataUrl = pad.toDataURL('image/svg+xml', { includeDataUrl: true });
+    assert.ok(dataUrl.startsWith(SVG_DATA_URL_PREFIX));
+
+    const bytes = Uint8Array.from(
+      atob(dataUrl.slice(SVG_DATA_URL_PREFIX.length)),
+      (char) => char.charCodeAt(0),
+    );
+    assert.strictEqual(
+      new TextDecoder().decode(bytes),
+      pad.toSVG({ includeDataUrl: true }),
+    );
+  });
 });
 
 describe('#toSVG', () => {

@@ -66,6 +66,15 @@ export interface PointGroup extends PointGroupOptions {
   points: BasicPoint[];
 }
 
+function encodeToBase64(value: string): string {
+  const bytes = new TextEncoder().encode(value);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
 export default class SignaturePad extends SignatureEventTarget {
   // Public stuff
   public dotSize: number;
@@ -262,7 +271,7 @@ export default class SignaturePad extends SignatureEventTarget {
         if (typeof encoderOptions !== 'object') {
           encoderOptions = undefined;
         }
-        return `data:image/svg+xml;base64,${btoa(
+        return `data:image/svg+xml;base64,${encodeToBase64(
           this.toSVG(encoderOptions as ToSVGOptions),
         )}`;
       default:
